@@ -6,6 +6,8 @@
 #import <CoreImage/CoreImage.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
+#import <dlfcn.h>
 
 // App điều khiển XePro 0.5.0 viết gốc: 3 tab Trang chủ / Ứng dụng / Cài đặt,
 // các trang chi tiết dùng chung cấu hình com.xepro.carplay với tweak.
@@ -1345,7 +1347,190 @@ static void XPPushPage(UIViewController *from, NSString *page, NSString *title) 
 @end
 
 // ---------- Tab Ứng dụng ----------
-@interface XPAppsController : UITableViewController
+
+// ---------- Tên + logo app thật (giữ hoa/thường bundle ID) ----------
+static id XPCallObj(id target, NSString *selName) {
+    @try {
+        SEL sel = NSSelectorFromString(selName);
+        if (target && [target respondsToSelector:sel])
+            return ((id (*)(id, SEL))objc_msgSend)(target, sel);
+    } @catch (NSException *e) {}
+    return nil;
+}
+static id XPProxyForBundleID(NSString *bundleID) {
+    @try {
+        Class ws = NSClassFromString(@"LSApplicationWorkspace");
+        if (!ws) {
+            dlopen("/System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices", RTLD_LAZY);
+            ws = NSClassFromString(@"LSApplicationWorkspace");
+        }
+        id workspace = XPCallObj(ws, @"defaultWorkspace");
+        SEL sel = NSSelectorFromString(@"applicationProxyForIdentifier:");
+        if ([workspace respondsToSelector:sel])
+            return ((id (*)(id, SEL, NSString *))objc_msgSend)(workspace, sel, bundleID);
+    } @catch (NSException *e) {}
+    return nil;
+}
+static NSString *XPProperBundleID(NSString *bundleID) {
+    // Prefs lưu chữ thường; khôi phục hoa/thường gốc để lấy logo đúng.
+    NSDictionary *proper = @{
+        @"ph.telegra.telegraph": @"ph.telegra.Telegraph",
+        @"com.google.ios.youtube": @"com.google.ios.youtube",
+        @"vn.vietmap.live": @"vn.vietmap.live",
+        @"com.zhiliaoapp.musically": @"com.zhiliaoapp.musically",
+    };
+    id proxy = XPProxyForBundleID(bundleID);
+    NSString *real = XPCallObj(proxy, @"bundleIdentifier");
+    if ([real isKindOfClass:[NSString class]] && real.length) return real;
+    return proper[bundleID.lowercaseString] ?: bundleID;
+}
+static NSString *XPAppDisplayName(NSString *bundleID) {
+    NSDictionary *known = @{
+        @"com.google.ios.youtube": @"YouTube",
+        @"ph.telegra.telegraph": @"Telegram",
+        @"vn.vietmap.live": @"VIETMAP LIVE",
+        @"com.zhiliaoapp.musically": @"TikTok",
+    };
+    id proxy = XPProxyForBundleID(bundleID);
+    for (NSString *g in @[@"localizedName", @"shortName", @"itemName", @"bundleName"]) {
+        NSString *n = XPCallObj(proxy, g);
+        if ([n isKindOfClass:[NSString class]] && n.length) return n;
+    }
+    return known[bundleID.lowercaseString] ?: bundleID;
+}
+static UIImage *XPPlaceholderIcon(NSString *name) {
+    CGFloat size = 40, scale = UIScreen.mainScreen.scale;
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(size, size), NO, scale);
+    [[UIColor colorWithWhite:0.85 alpha:1] setFill];
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0,0,size,size) cornerRadius:9] fill];
+    NSString *letter = name.length ? [name substringToIndex:1].uppercaseString : @"?";
+    NSDictionary *attrs = @{NSFontAttributeName:[UIFont boldSystemFontOfSize:18],
+                            NSForegroundColorAttributeName:UIColor.darkGrayColor};
+    CGSize ts = [letter sizeWithAttributes:attrs];
+    [letter drawAtPoint:CGPointMake((size-ts.width)/2,(size-ts.height)/2) withAttributes:attrs];
+    UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return img;
+}
+static UIImage *XPAppIcon(NSString *bundleID, NSString *name) {
+    static NSCache *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [[NSCache alloc] init]; });
+    NSString *proper = XPProperBundleID(bundleID);
+    UIImage *cached = [cache objectForKey:proper];
+    if (cached) return cached;
+    UIImage *best = nil;
+    @try {
+        SEL sel = NSSelectorFromString(@"_applicationIconImageForBundleIdentifier:format:scale:");
+        if ([UIImage respondsToSelector:sel]) {
+            for (NSInteger f = 0; f <= 12; f++) {
+                UIImage *img = ((UIImage * (*)(id, SEL, NSString *, NSInteger, CGFloat))objc_msgSend)(
+                    [UIImage class], sel, proper, f, UIScreen.mainScreen.scale);
+                if ([img isKindOfClass:[UIImage class]] && img.size.width >= 20) {
+                    if (!best || img.size.width > best.size.width) best = img;
+                    if (best.size.width >= 60) break;
+                }
+            }
+        }
+    } @catch (NSException *e) {}
+    if (!best) { // dự phòng: icon từ proxy / file trong .app
+        @try {
+            id proxy = XPProxyForBundleID(bundleID);
+            for (NSString *s in @[@"iconDataForVariant:", @"_iconDataForVariant:"]) {
+                SEL sel = NSSelectorFromString(s);
+                if (![proxy respondsToSelector:sel]) continue;
+                for (NSInteger v = 0; v <= 4 && !best; v++) {
+                    id data = ((id (*)(id, SEL, NSInteger))objc_msgSend)(proxy, sel, v);
+                    if ([data isKindOfClass:[NSData class]] && [(NSData *)data length])
+                        best = [UIImage imageWithData:data];
+                }
+                if (best) break;
+            }
+            if (!best) {
+                NSURL *url = XPCallObj(proxy, @"bundleURL");
+                NSString *path = [url isKindOfClass:[NSURL class]] ? url.path : nil;
+                for (NSString *f in [NSFileManager.defaultManager contentsOfDirectoryAtPath:path error:NULL] ?: @[]) {
+                    NSString *lf = f.lowercaseString;
+                    if (([lf hasPrefix:@"appicon"] || [lf hasPrefix:@"icon"]) && [lf hasSuffix:@".png"]) {
+                        UIImage *img = [UIImage imageWithContentsOfFile:[path stringByAppendingPathComponent:f]];
+                        if (img && (!best || img.size.width > best.size.width)) best = img;
+                    }
+                }
+            }
+        } @catch (NSException *e) {}
+    }
+    if (!best) return XPPlaceholderIcon(name);
+    CGFloat size = 40, scale = UIScreen.mainScreen.scale;
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(size, size), NO, scale);
+    [best drawInRect:CGRectMake(0, 0, size, size)];
+    UIImage *out = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    out = out ?: best;
+    [cache setObject:out forKey:proper];
+    return out;
+}
+static UIImage *XPPseudoIcon(NSInteger row) {
+    NSArray *symbols = @[@"qrcode", @"person.crop.circle.badge.checkmark",
+                         @"person.crop.circle.badge.xmark"];
+    NSArray *colors = @[UIColor.systemTealColor, UIColor.systemGreenColor,
+                        UIColor.systemOrangeColor];
+    CGFloat size = 40, scale = UIScreen.mainScreen.scale;
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(size, size), NO, scale);
+    [(UIColor *)colors[(NSUInteger)row] setFill];
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0,0,size,size) cornerRadius:9] fill];
+    UIImage *sym = [UIImage systemImageNamed:symbols[(NSUInteger)row]
+        withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:20
+            weight:UIImageSymbolWeightSemibold]];
+    sym = [sym imageWithTintColor:UIColor.whiteColor renderingMode:UIImageRenderingModeAlwaysOriginal];
+    [sym drawInRect:CGRectMake(8, 8, 24, 24)];
+    UIImage *img = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return img;
+}
+static NSArray<NSDictionary *> *XPAllInstalledApps(void) {
+    NSMutableDictionary *byID = [NSMutableDictionary dictionary];
+    @try {
+        Class ws = NSClassFromString(@"LSApplicationWorkspace");
+        if (!ws) {
+            dlopen("/System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices", RTLD_LAZY);
+            ws = NSClassFromString(@"LSApplicationWorkspace");
+        }
+        id workspace = XPCallObj(ws, @"defaultWorkspace");
+        for (NSString *g in @[@"allApplications", @"allInstalledApplications"]) {
+            id proxies = XPCallObj(workspace, g);
+            if (![proxies isKindOfClass:[NSArray class]]) continue;
+            for (id proxy in proxies) {
+                @try {
+                    NSString *bid = XPCallObj(proxy, @"bundleIdentifier");
+                    if (![bid isKindOfClass:[NSString class]] || !bid.length) continue;
+                    NSString *type = XPCallObj(proxy, @"applicationType");
+                    BOOL hidden = NO;
+                    SEL hs = NSSelectorFromString(@"isHidden");
+                    if ([proxy respondsToSelector:hs])
+                        hidden = ((BOOL (*)(id, SEL))objc_msgSend)(proxy, hs);
+                    if (hidden && [type isKindOfClass:[NSString class]] &&
+                        [type.lowercaseString isEqualToString:@"system"]) continue;
+                    NSString *name = nil;
+                    for (NSString *getter in @[@"localizedName", @"shortName", @"itemName", @"bundleName"]) {
+                        name = XPCallObj(proxy, getter);
+                        if ([name isKindOfClass:[NSString class]] && name.length) break;
+                        name = nil;
+                    }
+                    byID[bid.lowercaseString] = @{@"id": bid, @"name": name ?: bid};
+                } @catch (NSException *e) {}
+            }
+        }
+    } @catch (NSException *e) {}
+    NSMutableArray *apps = [byID.allValues mutableCopy];
+    [apps sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+        return [a[@"name"] localizedStandardCompare:b[@"name"]];
+    }];
+    return apps;
+}
+
+@interface XPAppsController : UITableViewController <UISearchResultsUpdating>
+@property (nonatomic, strong) NSArray<NSDictionary *> *allApps;
+@property (nonatomic, copy) NSString *query;
 @end
 @implementation XPAppsController
 - (void)viewDidLoad {
@@ -1355,19 +1540,66 @@ static void XPPushPage(UIViewController *from, NSString *page, NSString *title) 
                                                   style:UITableViewStyleInsetGrouped];
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
+    UISearchController *search = [[UISearchController alloc]
+        initWithSearchResultsController:nil];
+    search.searchResultsUpdater = self;
+    search.obscuresBackgroundDuringPresentation = NO;
+    search.searchBar.placeholder = @"Tìm ứng dụng";
+    self.navigationItem.searchController = search;
+    self.definesPresentationContext = YES;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSArray *apps = XPAllInstalledApps();
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.allApps = apps;
+            [self.tableView reloadData];
+        });
+    });
+}
+- (void)updateSearchResultsForSearchController:(UISearchController *)sc {
+    self.query = sc.searchBar.text;
+    [self.tableView reloadData];
 }
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self.tableView reloadData];
 }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 2; }
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
+- (NSArray<NSString *> *)selectedIDs {
     [XPPreferences.sharedPreferences reload];
-    return s == 0 ? 3
-        : MAX((NSInteger)XPPreferences.sharedPreferences.bridgedBundleIDs.count, 1);
+    return [XPPreferences.sharedPreferences.bridgedBundleIDs.allObjects
+        sortedArrayUsingSelector:@selector(compare:)];
+}
+- (NSArray<NSDictionary *> *)filtered:(NSArray<NSDictionary *> *)apps {
+    if (!self.query.length) return apps;
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSDictionary *a in apps)
+        if ([a[@"name"] localizedCaseInsensitiveContainsString:self.query] ||
+            [a[@"id"] localizedCaseInsensitiveContainsString:self.query])
+            [out addObject:a];
+    return out;
+}
+- (NSArray<NSDictionary *> *)selectedApps {
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSString *bid in self.selectedIDs)
+        [out addObject:@{@"id": XPProperBundleID(bid),
+                         @"name": XPAppDisplayName(bid)}];
+    return [self filtered:out];
+}
+- (NSArray<NSDictionary *> *)addApps {
+    NSSet *sel = [NSSet setWithArray:
+        [self.selectedIDs valueForKey:@"lowercaseString"]];
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSDictionary *a in self.allApps ?: @[])
+        if (![sel containsObject:[a[@"id"] lowercaseString]]) [out addObject:a];
+    return [self filtered:out];
+}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 3; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
+    if (s == 0) return 3;
+    if (s == 1) return MAX((NSInteger)self.selectedApps.count, 1);
+    return MAX((NSInteger)self.addApps.count, 1);
 }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
-    return s == 0 ? @"Đang có trên xe" : @"Ứng dụng đã chọn";
+    return @[@"Đang có trên xe", @"Ứng dụng đã chọn", @"Thêm ứng dụng"][(NSUInteger)s];
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)ip {
     UITableViewCell *c = [[UITableViewCell alloc]
@@ -1379,21 +1611,48 @@ static void XPPushPage(UIViewController *from, NSString *page, NSString *title) 
         c.detailTextLabel.text = @[@"QR nhận tiền — bật/tắt nhanh",
             @"Âm chào khách lên xe — chạm để chọn tệp",
             @"Âm chào khách xuống xe — chạm để chọn tệp"][(NSUInteger)ip.row];
+        c.imageView.image = XPPseudoIcon(ip.row);
+        c.imageView.layer.cornerRadius = 9;
+        c.imageView.clipsToBounds = YES;
         UISwitch *sw = [[UISwitch alloc] init];
         sw.on = ip.row == 0 ? p.qrEnabled : p.greetingEnabled;
         sw.tag = ip.row;
         [sw addTarget:self action:@selector(pseudoChanged:)
             forControlEvents:UIControlEventValueChanged];
         c.accessoryView = sw;
-    } else {
-        NSArray *ids = [p.bridgedBundleIDs.allObjects
-            sortedArrayUsingSelector:@selector(compare:)];
-        c.textLabel.text = ids.count ? ids[(NSUInteger)ip.row]
-                                     : @"Chưa chọn ứng dụng nào";
-        c.detailTextLabel.text = @"Chọn thêm trong Cài đặt → XePro → Chọn app hiện lên CarPlay (có logo, tìm kiếm, đổi cỡ/thứ tự)";
-        c.selectionStyle = UITableViewCellSelectionStyleNone;
+        return c;
     }
+    NSArray *apps = ip.section == 1 ? self.selectedApps : self.addApps;
+    if (!apps.count) {
+        c.textLabel.text = ip.section == 1 ? @"Chưa chọn ứng dụng nào"
+            : (self.allApps ? @"Không còn ứng dụng để thêm" : @"Đang tải danh sách app…");
+        c.selectionStyle = UITableViewCellSelectionStyleNone;
+        return c;
+    }
+    NSDictionary *app = apps[(NSUInteger)ip.row];
+    c.textLabel.text = app[@"name"];
+    c.detailTextLabel.text = app[@"id"];
+    c.detailTextLabel.textColor = UIColor.secondaryLabelColor;
+    c.imageView.image = XPAppIcon(app[@"id"], app[@"name"]);
+    c.imageView.layer.cornerRadius = 9;
+    c.imageView.clipsToBounds = YES;
+    UISwitch *sw = [[UISwitch alloc] init];
+    sw.on = ip.section == 1;
+    sw.accessibilityIdentifier = app[@"id"];
+    [sw addTarget:self action:@selector(appSwitchChanged:)
+        forControlEvents:UIControlEventValueChanged];
+    c.accessoryView = sw;
+    c.selectionStyle = UITableViewCellSelectionStyleNone;
     return c;
+}
+- (void)appSwitchChanged:(UISwitch *)sw {
+    NSMutableSet *ids = [NSMutableSet setWithArray:self.selectedIDs];
+    NSString *bid = sw.accessibilityIdentifier;
+    if (sw.isOn) [ids addObject:bid];
+    else [ids removeObject:bid.lowercaseString];
+    XPSetPref(@"bridgedBundleIDs",
+        [ids.allObjects componentsJoinedByString:@","]);
+    [self.tableView reloadData];
 }
 - (void)pseudoChanged:(UISwitch *)sw {
     XPSetPref(sw.tag == 0 ? @"qrEnabled" : @"greetingEnabled", @(sw.isOn));
