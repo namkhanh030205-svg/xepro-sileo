@@ -2,7 +2,7 @@
 
 Tên làm việc tạm thời. Sản phẩm viết từ đầu, lấy cảm hứng tính năng từ các tweak CarPlay hiện có; không chứa mã nguồn, hình ảnh hay hệ thống key của bên khác.
 
-## Trạng thái: 0.5.7 (App Bridge + hình nền/QR/âm chào thử nghiệm)
+## Trạng thái: 0.5.8 (App Bridge + hình nền/QR/âm chào thử nghiệm)
 
 Đã có:
 - Tweak nạp vào SpringBoard + tiến trình CarPlay (`com.apple.CarPlayApp`), iOS 15-18, Rootless/RootHide.
@@ -14,7 +14,7 @@ Tên làm việc tạm thời. Sản phẩm viết từ đầu, lấy cảm hứ
 
 - Danh sách chọn app kèm logo; hình nền màu/ảnh phủ mờ; QR nhận tiền VietQR (xem trước trong Settings, hiện trên màn xe, chạm đóng); âm chào tiếng Việt khi kết nối/ngắt CarPlay. Các mục mới mặc định tắt.
 
-Chưa có (giai đoạn sau): chia màn hình, bàn phím Telex/chuột, giọng nói điều khiển, dùng thử/key/thanh toán.
+Chưa có (giai đoạn sau): chia màn hình, chuột, giọng nói điều khiển, dùng thử/key/thanh toán.
 
 ## Tương thích
 
@@ -79,6 +79,10 @@ layout/                            Mục PreferenceLoader
 ## Lưu ý an toàn
 
 Không xem video/thao tác phức tạp khi xe đang chạy. Các tính năng giải trí ở giai đoạn sau nên có chế độ chỉ dùng khi xe dừng hoặc dành cho hành khách.
+
+## 0.5.8
+
+- Bỏ bàn phím Telex khỏi app, Cài đặt và màn hình xe; con trỏ chuột giữ nguyên.
 
 ## 0.5.7
 

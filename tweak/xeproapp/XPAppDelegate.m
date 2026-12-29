@@ -1222,34 +1222,6 @@ static NSDictionary *XPAttachedRow(id control) {
 }
 @end
 
-// ---------- Bàn phím Telex ----------
-static NSString *XPConvertTelex(NSString *input) {
-    NSMutableString *s = [input mutableCopy];
-    NSArray *pairs = @[
-        @[@"aa", @"â"], @[@"aw", @"ă"], @[@"ee", @"ê"], @[@"oo", @"ô"],
-        @[@"ow", @"ơ"], @[@"uw", @"ư"], @[@"dd", @"đ"],
-        @[@"AA", @"Â"], @[@"AW", @"Ă"], @[@"EE", @"Ê"], @[@"OO", @"Ô"],
-        @[@"OW", @"Ơ"], @[@"UW", @"Ư"], @[@"DD", @"Đ"]];
-    for (NSArray *pair in pairs)
-        [s replaceOccurrencesOfString:pair[0] withString:pair[1]
-                              options:0 range:NSMakeRange(0, s.length)];
-    NSDictionary *tones = @{@"s": @"\u0301", @"f": @"\u0300", @"r": @"\u0309",
-                            @"x": @"\u0303", @"j": @"\u0323"};
-    NSMutableString *out = [NSMutableString string];
-    for (NSString *word in [s componentsSeparatedByString:@" "]) {
-        NSMutableString *w = [word mutableCopy];
-        if (w.length > 2) {
-            NSString *tone = tones[[w substringFromIndex:w.length - 1].lowercaseString];
-            if (tone) {
-                [w deleteCharactersInRange:NSMakeRange(w.length - 1, 1)];
-                [w appendString:tone];
-            }
-        }
-        if (out.length) [out appendString:@" "];
-        [out appendString:w];
-    }
-    return out;
-}
 static void XPShowText(UIViewController *from, NSString *title, NSString *body) {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:title
         message:body preferredStyle:UIAlertControllerStyleAlert];
@@ -2190,7 +2162,6 @@ static NSMutableArray<NSString *> *XPSelectedIDsMutable(void) {
             @[@"Lưới biểu tượng", @"grid", @"square.grid.3x3.fill", XPRGB(94,92,230)],
             @[@"Chia đôi màn hình", @"split", @"rectangle.split.2x1.fill", XPRGB(94,92,230)],
             @[@"Bong bóng tốc độ", @"bubble", @"gauge", XPRGB(40,167,69)],
-            @[@"Bàn phím Telex", @"telex", @"keyboard.fill", XPRGB(255,149,0)],
             @[@"Con trỏ chuột", @"mouse", @"cursorarrow", XPRGB(0,150,150)]]],
         @[@"Lời chào & âm thanh", @[
             @[@"Màn chào & lời chào", @"greeting", @"hand.wave.fill", XPRGB(255,45,85)],
@@ -2245,22 +2216,6 @@ static NSMutableArray<NSString *> *XPSelectedIDsMutable(void) {
     XPPreferences *p = XPPreferences.sharedPreferences;
     if ([pages containsObject:dest]) {
         XPPushPage(self, dest, label);
-    } else if ([dest isEqualToString:@"telex"]) {
-        XPSetPref(@"telexEnabled", @YES);
-        UIAlertController *a = [UIAlertController alertControllerWithTitle:label
-            message:@"Gõ Telex, chữ tiếng Việt hiện trên màn xe"
-            preferredStyle:UIAlertControllerStyleAlert];
-        [a addTextFieldWithConfigurationHandler:^(UITextField *tf) {
-            tf.placeholder = @"Ví dụ: Xin chaof, lais xe an toanf";
-        }];
-        [a addAction:[UIAlertAction actionWithTitle:@"Gửi lên xe"
-            style:UIAlertActionStyleDefault handler:^(UIAlertAction *act) {
-                XPSetPref(@"telexText",
-                    XPConvertTelex(((UITextField *)a.textFields.firstObject).text ?: @""));
-            }]];
-        [a addAction:[UIAlertAction actionWithTitle:@"Hủy"
-            style:UIAlertActionStyleCancel handler:nil]];
-        [self presentViewController:a animated:YES completion:nil];
     } else if ([dest isEqualToString:@"mouse"]) {
         XPSetPref(@"mouseEnabled", @YES);
         UIViewController *pad = [[UIViewController alloc] init];
@@ -2290,7 +2245,7 @@ static NSMutableArray<NSString *> *XPSelectedIDsMutable(void) {
         [self presentViewController:share animated:YES completion:nil];
     } else if ([dest isEqualToString:@"whatsnew"]) {
         XPShowText(self, label,
-            @"XePro 0.5.0: trang chi tiết giọng nói, chia màn hình, bong bóng tốc độ (nguồn tốc độ, cảnh báo, hình dáng, vị trí, nâng cao), lưới biểu tượng, màn chào & lời chào, âm Lên/Xuống Xe, mạng, ngôn ngữ và bản quyền (dùng thử 7 ngày, key, quét/chọn ảnh QR, mua qua VietQR).");
+            @"XePro 0.5.8: bỏ bàn phím Telex, giữ con trỏ chuột.\n\nXePro 0.5.0: trang chi tiết giọng nói, chia màn hình, bong bóng tốc độ (nguồn tốc độ, cảnh báo, hình dáng, vị trí, nâng cao), lưới biểu tượng, màn chào & lời chào, âm Lên/Xuống Xe, mạng, ngôn ngữ và bản quyền (dùng thử 7 ngày, key, quét/chọn ảnh QR, mua qua VietQR).");
     } else {
         XPShowText(self, label,
             @"XePro — tweak CarPlay viết gốc cho iPhone jailbreak rootless, iOS 15–18. Chỉ dùng khi xe dừng hoặc cho hành khách.");

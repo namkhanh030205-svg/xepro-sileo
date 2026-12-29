@@ -43,7 +43,6 @@ extern NSString *const XPPreferencesChangedNotification;
 @property (nonatomic, readonly) NSInteger gridRows;
 @property (nonatomic, readonly) CGFloat greetingVolume;
 @property (nonatomic, readonly) BOOL splitEnabled;
-@property (nonatomic, readonly) BOOL telexEnabled;
 @property (nonatomic, readonly) BOOL mouseEnabled;
 @property (nonatomic, readonly) NSString *licenseKey;
 @property (nonatomic, readonly) BOOL voiceEnabled;

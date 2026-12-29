@@ -1044,7 +1044,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>Chia màn hình / Telex / Chuột</string>
+			<string>Chia màn hình / Chuột</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>
@@ -1115,20 +1115,6 @@
 			<string>splitFloatingButton</string>
 			<key>label</key>
 			<string>Nút nổi chia màn hình</string>
-		</dict>
-		<dict>
-			<key>PostNotification</key>
-			<string>com.xepro.carplay/ReloadPrefs</string>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<false/>
-			<key>defaults</key>
-			<string>com.xepro.carplay</string>
-			<key>key</key>
-			<string>telexEnabled</string>
-			<key>label</key>
-			<string>Bàn phím Telex trên màn xe</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>
