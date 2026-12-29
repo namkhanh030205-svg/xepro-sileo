@@ -1262,6 +1262,43 @@ static void XPPushPage(UIViewController *from, NSString *page, NSString *title) 
         [XPDetailController page:page title:title] animated:YES];
 }
 
+
+// ---------- Icon màu bo góc cho các dòng Trang chủ / Cài đặt ----------
+static UIImage *XPIconTile(NSString *symbol, UIColor *bg) {
+    static NSMutableDictionary *cache;
+    if (!cache) cache = [NSMutableDictionary dictionary];
+    NSString *key = [symbol stringByAppendingFormat:@"|%@", bg];
+    UIImage *hit = cache[key];
+    if (hit) return hit;
+    CGFloat side = 30;
+    UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc]
+        initWithSize:CGSizeMake(side, side)];
+    UIImage *img = [r imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        [bg setFill];
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, side, side)
+                                    cornerRadius:7] fill];
+        UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration
+            configurationWithPointSize:16 weight:UIImageSymbolWeightSemibold];
+        UIImage *glyph = [UIImage systemImageNamed:symbol withConfiguration:cfg];
+        if (!glyph) glyph = [UIImage systemImageNamed:@"questionmark" withConfiguration:cfg];
+        glyph = [glyph imageWithTintColor:UIColor.whiteColor
+                            renderingMode:UIImageRenderingModeAlwaysOriginal];
+        CGSize gs = glyph.size;
+        [glyph drawInRect:CGRectMake((side - gs.width) / 2,
+                                     (side - gs.height) / 2, gs.width, gs.height)];
+    }];
+    if (img) cache[key] = img;
+    return img;
+}
+static void XPSetTile(UITableViewCell *c, NSString *symbol, UIColor *bg) {
+    c.imageView.image = XPIconTile(symbol, bg);
+    c.imageView.layer.cornerRadius = 7;
+    c.imageView.clipsToBounds = YES;
+}
+static UIColor *XPRGB(CGFloat r, CGFloat g, CGFloat b) {
+    return [UIColor colorWithRed:r/255.0 green:g/255.0 blue:b/255.0 alpha:1];
+}
+
 // ---------- Tab Trang chủ ----------
 @interface XPHomeController : UITableViewController
 @end
@@ -1283,7 +1320,7 @@ static void XPPushPage(UIViewController *from, NSString *page, NSString *title) 
     return s == 0 ? 2 : (s == 1 ? 5 : 1);
 }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
-    return @[@"", @"Chức năng", @"Cần giúp đỡ?"][(NSUInteger)s];
+    return @[@"", @"Bạn muốn làm gì?", @""][(NSUInteger)s];
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)ip {
     UITableViewCell *c = [[UITableViewCell alloc]
@@ -1291,7 +1328,9 @@ static void XPPushPage(UIViewController *from, NSString *page, NSString *title) 
     [XPPreferences.sharedPreferences reload];
     XPPreferences *p = XPPreferences.sharedPreferences;
     if (ip.section == 0 && ip.row == 0) {
-        c.textLabel.text = @"Bật XePro";
+        c.textLabel.text = p.rawEnabled ? @"XePro đang bật" : @"XePro đang tắt";
+        c.detailTextLabel.text = @"Bật để dùng trên xe";
+        XPSetTile(c, @"power", XPRGB(142,142,147));
         UISwitch *sw = [[UISwitch alloc] init];
         sw.on = p.rawEnabled;
         [sw addTarget:self action:@selector(masterChanged:)
@@ -1299,23 +1338,36 @@ static void XPPushPage(UIViewController *from, NSString *page, NSString *title) 
         c.accessoryView = sw;
         c.selectionStyle = UITableViewCellSelectionStyleNone;
     } else if (ip.section == 0) {
-        c.textLabel.text = [NSString stringWithFormat:@"Bản quyền: %@",
-            XPLicenseText().lowercaseString];
-        c.detailTextLabel.text = @"Dùng thử, kích hoạt key, mua bản quyền";
+        NSInteger ls = XPLicenseState();
+        c.textLabel.text = ls == 2 ? @"Đã có bản quyền"
+            : ls == 1 ? @"Đang dùng thử" : @"Chưa có bản quyền";
+        c.detailTextLabel.text = ls == 0
+            ? @"Chạm để dùng thử hoặc nhập key" : XPLicenseText();
+        XPSetTile(c, @"key.fill", XPRGB(230,126,34));
         c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else if (ip.section == 1) {
         NSArray *rows = @[
             @[@"Đưa ứng dụng lên xe", [NSString stringWithFormat:@"Đã chọn %lu ứng dụng",
-                (unsigned long)p.bridgedBundleIDs.count]],
-            @[@"Chia đôi màn hình", p.splitEnabled ? @"Đang bật" : @"Đang tắt"],
-            @[@"Bong bóng tốc độ", XPBool(@"speedBubbleEnabled", NO)
-                ? [NSString stringWithFormat:@"Đang bật (%@)", XPString(@"speedSource", @"GPS")]
-                : @"Đang tắt"],
+                (unsigned long)p.bridgedBundleIDs.count],
+              @"square.grid.2x2.fill", XPRGB(10,108,255)],
             @[@"Ra lệnh giọng nói", XPBool(@"voiceEnabled", NO)
-                ? @"Đang bật (thử nghiệm)" : @"Đang thử nghiệm, mặc định tắt"],
-            @[@"Mã QR nhận tiền", p.qrEnabled ? @"Đang bật" : @"Đang tắt"]];
+                ? @"Đang bật · mở nhạc, bản đồ, hỏi đáp"
+                : @"Đang tắt · mở nhạc, bản đồ, hỏi đáp",
+              @"mic.fill", XPRGB(215,40,40)],
+            @[@"Chia đôi màn hình", p.splitEnabled
+                ? @"Đang bật · bộ ưa thích, nhớ vị trí, cách mở"
+                : @"Bộ ưa thích, nhớ vị trí, cách mở",
+              @"rectangle.split.2x1.fill", XPRGB(94,92,230)],
+            @[@"Bong bóng tốc độ", XPBool(@"speedBubbleEnabled", NO)
+                ? [NSString stringWithFormat:@"Đang bật · lấy dữ liệu từ %@",
+                    XPString(@"speedSource", @"GPS")]
+                : @"Đang tắt · tốc độ, giới hạn, camera",
+              @"gauge", XPRGB(40,167,69)],
+            @[@"Mã QR nhận tiền", p.qrEnabled ? @"Đang bật" : @"Đang tắt",
+              @"qrcode", XPRGB(0,150,150)]];
         c.textLabel.text = rows[(NSUInteger)ip.row][0];
         c.detailTextLabel.text = rows[(NSUInteger)ip.row][1];
+        XPSetTile(c, rows[(NSUInteger)ip.row][2], rows[(NSUInteger)ip.row][3]);
         if (ip.row == 4) {
             UISwitch *sw = [[UISwitch alloc] init];
             sw.on = p.qrEnabled;
@@ -1327,12 +1379,17 @@ static void XPPushPage(UIViewController *from, NSString *page, NSString *title) 
             c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         }
     } else {
-        c.textLabel.text = @"Hướng dẫn & hỗ trợ";
+        c.textLabel.text = @"Cần giúp đỡ?";
+        c.detailTextLabel.text = @"Sửa lỗi, hướng dẫn, liên hệ";
+        XPSetTile(c, @"questionmark", XPRGB(120,120,128));
         c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     }
     return c;
 }
-- (void)masterChanged:(UISwitch *)sw { XPSetPref(@"enabled", @(sw.isOn)); }
+- (void)masterChanged:(UISwitch *)sw {
+    XPSetPref(@"enabled", @(sw.isOn));
+    [self.tableView reloadData];
+}
 - (void)qrChanged:(UISwitch *)sw {
     XPSetPref(@"qrEnabled", @(sw.isOn));
     [self.tableView reloadData];
@@ -1344,11 +1401,11 @@ static void XPPushPage(UIViewController *from, NSString *page, NSString *title) 
     } else if (ip.section == 1 && ip.row == 0) {
         self.tabBarController.selectedIndex = 1;
     } else if (ip.section == 1 && ip.row == 1) {
-        XPPushPage(self, @"split", @"Chia đôi màn hình");
-    } else if (ip.section == 1 && ip.row == 2) {
-        XPPushPage(self, @"bubble", @"Bong bóng tốc độ");
-    } else if (ip.section == 1 && ip.row == 3) {
         XPPushPage(self, @"voice", @"Ra lệnh giọng nói");
+    } else if (ip.section == 1 && ip.row == 2) {
+        XPPushPage(self, @"split", @"Chia đôi màn hình");
+    } else if (ip.section == 1 && ip.row == 3) {
+        XPPushPage(self, @"bubble", @"Bong bóng tốc độ");
     } else if (ip.section == 2) {
         XPShowText(self, @"Hướng dẫn",
             @"1. Bật XePro ở Trang chủ.\n2. Tab Ứng dụng: chọn app đưa lên xe (mở Cài đặt → XePro để chọn đầy đủ kèm logo).\n3. Respring rồi cắm CarPlay.\n4. Chia màn, bong bóng, lời chào, bản quyền chỉnh ngay trong app này.\nChỉ thao tác khi xe dừng hoặc để hành khách làm.");
@@ -2129,27 +2186,27 @@ static NSMutableArray<NSString *> *XPSelectedIDsMutable(void) {
 - (NSArray *)rows {
     return @[
         @[@"Màn hình xe", @[
-            @[@"Hình nền CarPlay", @"wallpaper"],
-            @[@"Lưới biểu tượng", @"grid"],
-            @[@"Chia đôi màn hình", @"split"],
-            @[@"Bong bóng tốc độ", @"bubble"],
-            @[@"Bàn phím Telex", @"telex"],
-            @[@"Con trỏ chuột", @"mouse"]]],
+            @[@"Hình nền CarPlay", @"wallpaper", @"photo.fill", XPRGB(10,132,255)],
+            @[@"Lưới biểu tượng", @"grid", @"square.grid.3x3.fill", XPRGB(94,92,230)],
+            @[@"Chia đôi màn hình", @"split", @"rectangle.split.2x1.fill", XPRGB(94,92,230)],
+            @[@"Bong bóng tốc độ", @"bubble", @"gauge", XPRGB(40,167,69)],
+            @[@"Bàn phím Telex", @"telex", @"keyboard.fill", XPRGB(255,149,0)],
+            @[@"Con trỏ chuột", @"mouse", @"cursorarrow", XPRGB(0,150,150)]]],
         @[@"Lời chào & âm thanh", @[
-            @[@"Màn chào & lời chào", @"greeting"],
-            @[@"Âm thanh Lên Xe", @"lenXe"],
-            @[@"Âm thanh Xuống Xe", @"xuongXe"],
-            @[@"Ra lệnh giọng nói", @"voice"]]],
+            @[@"Màn chào & lời chào", @"greeting", @"hand.wave.fill", XPRGB(255,45,85)],
+            @[@"Âm thanh Lên Xe", @"lenXe", @"person.crop.circle.fill.badge.checkmark", XPRGB(40,167,69)],
+            @[@"Âm thanh Xuống Xe", @"xuongXe", @"person.crop.circle.fill.badge.xmark", XPRGB(255,140,0)],
+            @[@"Ra lệnh giọng nói", @"voice", @"mic.fill", XPRGB(215,40,40)]]],
         @[@"Kết nối & bản quyền", @[
-            @[@"Mạng", @"network"],
-            @[@"Bản quyền", @"license"],
-            @[@"Ngôn ngữ", @"language"]]],
+            @[@"Mạng", @"network", @"wifi", XPRGB(10,108,255)],
+            @[@"Bản quyền", @"license", @"key.fill", XPRGB(230,126,34)],
+            @[@"Ngôn ngữ", @"language", @"globe", XPRGB(0,150,150)]]],
         @[@"Sự cố", @[
-            @[@"Khởi động lại giao diện", @"respring"],
-            @[@"Gửi nhật ký lỗi", @"log"]]],
+            @[@"Khởi động lại giao diện", @"respring", @"arrow.clockwise", XPRGB(255,59,48)],
+            @[@"Gửi nhật ký lỗi", @"log", @"doc.text.fill", XPRGB(142,142,147)]]],
         @[@"Giới thiệu", @[
-            @[@"Có gì mới", @"whatsnew"],
-            @[@"Giới thiệu XePro", @"about"]]],
+            @[@"Có gì mới", @"whatsnew", @"sparkles", XPRGB(255,204,0)],
+            @[@"Giới thiệu XePro", @"about", @"info.circle.fill", XPRGB(120,120,128)]]],
     ];
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t {
@@ -2173,6 +2230,7 @@ static NSMutableArray<NSString *> *XPSelectedIDsMutable(void) {
     } else if ([row[1] isEqualToString:@"license"]) {
         c.detailTextLabel.text = XPLicenseText();
     }
+    if (row.count > 3) XPSetTile(c, row[2], row[3]);
     c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     return c;
 }
