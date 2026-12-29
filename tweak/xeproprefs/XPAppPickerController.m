@@ -20,7 +20,8 @@ static NSString *const XPDefaultBridgedIDs =
 @implementation XPAppInfo
 @end
 
-@interface XPAppPickerController () <UISearchResultsUpdating>
+@interface XPAppPickerController () <UISearchResultsUpdating, UITableViewDataSource, UITableViewDelegate>
+@property (nonatomic, strong) UITableView *tableView;
 @property (nonatomic, strong) NSArray<XPAppInfo *> *allApps;
 @property (nonatomic, strong) NSArray<XPAppInfo *> *visibleApps;
 @property (nonatomic, strong) NSMutableSet<NSString *> *selectedIDs;
@@ -85,6 +86,15 @@ static NSString *const XPDefaultBridgedIDs =
 }
 
 - (NSArray<XPAppInfo *> *)loadInstalledUserApps {
+    @try {
+        return [self loadInstalledUserAppsUnsafe];
+    } @catch (NSException *exception) {
+        NSLog(@"[XePro] App picker enumeration failed: %@", exception);
+        return @[];
+    }
+}
+
+- (NSArray<XPAppInfo *> *)loadInstalledUserAppsUnsafe {
     Class workspaceClass = NSClassFromString(@"LSApplicationWorkspace");
     if (!workspaceClass) {
         dlopen("/System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices",
@@ -102,6 +112,7 @@ static NSString *const XPDefaultBridgedIDs =
     NSMutableArray<XPAppInfo *> *apps = [NSMutableArray array];
     NSMutableSet<NSString *> *seen = [NSMutableSet set];
     for (id proxy in proxies) {
+      @try {
         NSString *bundleID = [self callObject:proxy
                                      selector:NSSelectorFromString(@"bundleIdentifier")];
         if (![bundleID isKindOfClass:[NSString class]] || bundleID.length == 0) {
@@ -135,6 +146,9 @@ static NSString *const XPDefaultBridgedIDs =
         info.name = name;
         info.bundleID = lowerID;
         [apps addObject:info];
+      } @catch (NSException *exception) {
+        continue;
+      }
     }
     [apps sortUsingComparator:^NSComparisonResult(XPAppInfo *a, XPAppInfo *b) {
         return [a.name localizedStandardCompare:b.name];
@@ -147,6 +161,13 @@ static NSString *const XPDefaultBridgedIDs =
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"Chọn app lên CarPlay";
+    self.tableView = [[UITableView alloc]
+        initWithFrame:self.view.bounds style:UITableViewStyleInsetGrouped];
+    self.tableView.autoresizingMask =
+        UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    self.tableView.dataSource = self;
+    self.tableView.delegate = self;
+    [self.view addSubview:self.tableView];
     self.selectedIDs = [self loadSelectedIDs];
     self.allApps = [self loadInstalledUserApps];
     self.visibleApps = self.allApps;

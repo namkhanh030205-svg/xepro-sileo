@@ -8,7 +8,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>Bản thử nghiệm 0.2.1. Bong bóng áp dụng ngay; App Bridge cần respring (hoặc ngắt/kết nối lại CarPlay) sau khi đổi danh sách app.</string>
+			<string>Bản thử nghiệm 0.2.2. Bong bóng áp dụng ngay; App Bridge cần respring (hoặc ngắt/kết nối lại CarPlay) sau khi đổi danh sách app.</string>
 			<key>label</key>
 			<string>XePro</string>
 		</dict>
