@@ -1,6 +1,6 @@
 Package: com.xepro.carplay
 Name: XePro
-Version: 0.6.2
+Version: 0.6.3
 Architecture: iphoneos-arm
 Description: App Bridge đưa app thường lên CarPlay + bong bóng tốc độ GPS, hình nền, QR nhận tiền VietQR, âm chào, cho iOS 15-18.
 Maintainer: XePro

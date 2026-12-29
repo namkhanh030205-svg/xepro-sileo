@@ -169,6 +169,8 @@ static NSString *XPFindBundleID(id a, id b, id c) {
 }
 
 static id XPRealDeclaration;
+static id XPSampleAppInfo;
+static NSMutableDictionary *XPInjectedInfos;
 static NSString *XPDescribeDecl(id d) {
     if (!d) return @"nil";
     NSMutableArray *parts=[NSMutableArray array];
@@ -271,6 +273,7 @@ static id XPCarPlayDeclarationHook(id self, SEL cmd) {
     id result = orig ? ((XPObj0)orig)(self, cmd) : nil;
     @try {
         NSString *bid = XPBundleIDForObject(self);
+        if (result && bid && !XPSampleAppInfo) XPSampleAppInfo = self;
         XPDiagLogOnce([NSString stringWithFormat:@"cpdecl-%@-%@",
                        NSStringFromClass(object_getClass(self)), bid],
                       @"carPlayDeclaration %@ (%@) -> %@",
@@ -338,6 +341,194 @@ static BOOL XPHookClassMethod(Class cls, SEL sel, IMP hook, NSString *kind) {
     } @catch (__unused NSException *e) { return NO; }
 }
 
+
+// ---- 0.6.3: tiêm CARApplicationInfo vào danh sách lưới ----
+// Diag 0.6.2: CarPlayApp không bao giờ gọi declaration; danh sách
+// CARApplicationInfo đến từ nơi khác và thiếu YouTube. Vậy chèn trực tiếp
+// bản clone info thật (đổi bundleID/tên/icon/declaration) vào mọi mảng
+// app-info mà các class CarPlay đích danh trả ra, ở cả SpringBoard lẫn
+// CarPlayApp. Chỉ thêm app đã chọn còn thiếu; không sửa/xóa app nào khác.
+static NSString *XPDisplayNameForID(NSString *bid) {
+    @try {
+        Class proxy = NSClassFromString(@"LSApplicationProxy");
+        SEL sel = NSSelectorFromString(@"applicationProxyForIdentifier:");
+        if (proxy && [proxy respondsToSelector:sel]) {
+            id pr = ((id (*)(id, SEL, id))objc_msgSend)(proxy, sel, bid);
+            for (NSString *k in @[@"localizedName", @"shortName", @"itemName"]) {
+                SEL g = NSSelectorFromString(k);
+                if ([pr respondsToSelector:g]) {
+                    id v = ((id (*)(id, SEL))objc_msgSend)(pr, g);
+                    if ([v isKindOfClass:[NSString class]] && [v length]) return v;
+                }
+            }
+        }
+    } @catch (__unused NSException *e) {}
+    return bid;
+}
+static id XPIconForID(NSString *bid) {
+    @try {
+        Class img = NSClassFromString(@"UIImage");
+        SEL sel = NSSelectorFromString(
+            @"_applicationIconImageForBundleIdentifier:format:scale:");
+        if (img && [img respondsToSelector:sel]) {
+            for (int fmt = 2; fmt >= 0; fmt--) {
+                id v = ((id (*)(id, SEL, id, int, double))objc_msgSend)(
+                    img, sel, bid, fmt, 2.0);
+                if (v) return v;
+            }
+        }
+    } @catch (__unused NSException *e) {}
+    return nil;
+}
+static id XPCloneAppInfo(id sample, NSString *bid) {
+    if (!sample) return nil;
+    if (!XPInjectedInfos) XPInjectedInfos = [NSMutableDictionary dictionary];
+    id cached = XPInjectedInfos[bid.lowercaseString];
+    if (cached) return cached;
+    @try {
+        NSString *sampleID = XPBundleIDForObject(sample);
+        NSString *name = XPDisplayNameForID(bid);
+        id icon = XPIconForID(bid);
+        id copy = nil;
+        if ([sample respondsToSelector:@selector(copyWithZone:)])
+            @try { copy = [sample copy]; } @catch (__unused NSException *e) {}
+        if (!copy) {
+            copy = [[object_getClass(sample) alloc] init];
+            if (!copy) return nil;
+            Class c = object_getClass(sample);
+            while (c && c != [NSObject class]) {
+                unsigned n = 0; Ivar *ivs = class_copyIvarList(c, &n);
+                for (unsigned i = 0; i < n; i++)
+                    @try { id v = object_getIvar(sample, ivs[i]);
+                           if (v) object_setIvar(copy, ivs[i], v); }
+                    @catch (__unused NSException *e) {}
+                free(ivs); c = class_getSuperclass(c);
+            }
+        }
+        Class c = object_getClass(copy);
+        while (c && c != [NSObject class]) {
+            unsigned n = 0; Ivar *ivs = class_copyIvarList(c, &n);
+            for (unsigned i = 0; i < n; i++) {
+                @try {
+                    const char *nm = ivar_getName(ivs[i]);
+                    NSString *ln = [[NSString stringWithUTF8String:nm ?: ""]
+                                    lowercaseString];
+                    id v = object_getIvar(copy, ivs[i]);
+                    if ([ln containsString:@"declaration"]) {
+                        id decl = XPCloneDeclaration(
+                            XPRealDeclaration ?: v, bid);
+                        if (!decl) {
+                            Class dc = NSClassFromString(
+                                @"CRCarPlayAppDeclaration");
+                            if (dc) decl = XPConstructDeclaration(dc, bid);
+                        }
+                        if (decl) object_setIvar(copy, ivs[i], decl);
+                    } else if (icon && [ln containsString:@"icon"] &&
+                               v && ![v isKindOfClass:[NSString class]]) {
+                        object_setIvar(copy, ivs[i], icon);
+                    } else if ([v isKindOfClass:[NSString class]]) {
+                        if (sampleID && [v isEqualToString:sampleID])
+                            object_setIvar(copy, ivs[i], bid);
+                        else if ([ln containsString:@"bundle"] ||
+                                 [ln containsString:@"identifier"] ||
+                                 [ln isEqualToString:@"_appid"] ||
+                                 [ln isEqualToString:@"_appidentifier"])
+                            object_setIvar(copy, ivs[i], bid);
+                        else if ([ln containsString:@"name"] ||
+                                 [ln containsString:@"title"] ||
+                                 [ln containsString:@"display"])
+                            object_setIvar(copy, ivs[i], name);
+                    } else if ([v isKindOfClass:[NSNumber class]] &&
+                               ([ln containsString:@"hidden"] ||
+                                [ln containsString:@"visible"])) {
+                        object_setIvar(copy, ivs[i],
+                            [ln containsString:@"hidden"] ? @NO : @YES);
+                    }
+                } @catch (__unused NSException *e) {}
+            }
+            free(ivs); c = class_getSuperclass(c);
+        }
+        for (NSString *k in @[@"bundleIdentifier", @"applicationIdentifier"])
+            @try { [copy setValue:bid forKey:k]; }
+            @catch (__unused NSException *e) {}
+        for (NSString *k in @[@"displayName", @"localizedName", @"name"])
+            @try { [copy setValue:name forKey:k]; }
+            @catch (__unused NSException *e) {}
+        XPInjectedInfos[bid.lowercaseString] = copy;
+        XPDiagLog(@"tiêm info: clone %@ -> %@ (%@)", sampleID, bid, name);
+        return copy;
+    } @catch (__unused NSException *e) { return nil; }
+}
+static BOOL XPIsAppInfoObject(id o) {
+    if (!o || [o isKindOfClass:[NSString class]] ||
+        [o isKindOfClass:[NSDictionary class]]) return NO;
+    NSString *cn = NSStringFromClass(object_getClass(o));
+    if ([cn containsString:@"ApplicationInfo"]) return YES;
+    return [o respondsToSelector:NSSelectorFromString(@"carPlayDeclaration")] &&
+           XPBundleIDForObject(o) != nil;
+}
+static id XPInjectIntoList(id result, NSString *where) {
+    @try {
+        XPPreferences *p = XPPreferences.sharedPreferences;
+        if (!p.enabled || !p.appBridgeEnabled) return result;
+        NSArray *arr = nil; BOOL wasSet = NO;
+        if ([result isKindOfClass:[NSArray class]]) arr = result;
+        else if ([result isKindOfClass:[NSSet class]]) {
+            arr = [(NSSet *)result allObjects]; wasSet = YES;
+        } else return result;
+        id sample = XPSampleAppInfo;
+        NSMutableSet *have = [NSMutableSet set];
+        NSUInteger infos = 0;
+        for (id o in arr) if (XPIsAppInfoObject(o)) {
+            infos++;
+            NSString *b = XPBundleIDForObject(o);
+            if (b) [have addObject:b.lowercaseString];
+            if (!sample && b) {
+                // mẫu ưu tiên app thật có declaration
+                SEL dsel = NSSelectorFromString(@"carPlayDeclaration");
+                if ([o respondsToSelector:dsel] &&
+                    ((id (*)(id, SEL))objc_msgSend)(o, dsel)) sample = o;
+            }
+        }
+        if (!infos) return result;
+        if (sample && !XPSampleAppInfo) XPSampleAppInfo = sample;
+        NSMutableArray *missing = [NSMutableArray array];
+        for (NSString *bid in p.bridgedBundleIDs)
+            if (![have containsObject:bid.lowercaseString])
+                [missing addObject:bid];
+        XPDiagLogOnce([NSString stringWithFormat:@"list-%@", where],
+            @"danh sách app từ %@: %lu info, có [%@], thiếu [%@]", where,
+            (unsigned long)infos,
+            [[have allObjects] componentsJoinedByString:@","],
+            [missing componentsJoinedByString:@","]);
+        if (!missing.count || !sample) return result;
+        NSMutableArray *out = [arr mutableCopy];
+        for (NSString *bid in missing) {
+            id clone = XPCloneAppInfo(sample, bid);
+            if (clone) [out addObject:clone];
+        }
+        if (out.count == arr.count) return result;
+        XPDiagLog(@"tiêm info: %@ +%lu app đã chọn vào danh sách",
+                  where, (unsigned long)(out.count - arr.count));
+        return wasSet ? [NSSet setWithArray:out] : out;
+    } @catch (__unused NSException *e) { return result; }
+}
+static id XPList0Hook(id self, SEL cmd) {
+    IMP orig = XPOriginalIMP(self, cmd, @"list0");
+    id r = orig ? ((XPObj0)orig)(self, cmd) : nil;
+    return XPInjectIntoList(r, [NSString stringWithFormat:@"%@ %@",
+        NSStringFromClass(object_getClass(self)),
+        NSStringFromSelector(cmd)]);
+}
+static id XPList1Hook(id self, SEL cmd, id a) {
+    IMP orig = XPOriginalIMP(self, cmd, @"list1");
+    id r = orig ? ((XPObj1)orig)(self, cmd, a) : nil;
+    return XPInjectIntoList(r, [NSString stringWithFormat:@"%@ %@",
+        NSStringFromClass(object_getClass(self)),
+        NSStringFromSelector(cmd)]);
+}
+// Chạm icon app đã tiêm: nếu hệ thống hỏi mở app theo bundleID thì để
+// nguyên đường gốc; chỉ ghi log để biết launch có tới nơi không.
 static void XPAppBridgePrefsChanged(CFNotificationCenterRef c, void *o,
                                     CFStringRef n, const void *obj,
                                     CFDictionaryRef u) {
@@ -356,7 +547,7 @@ static void XPAppBridgePrefsChanged(CFNotificationCenterRef c, void *o,
             if (![bid isEqualToString:@"com.apple.springboard"] &&
                 ![bid isEqualToString:@"com.apple.CarPlayApp"]) return;
             XPPreferences *p = XPPreferences.sharedPreferences;
-            XPDiagLog(@"=== App Bridge an toàn 0.6.2 trong %@, enabled=%d bridge=%d apps=%@ ===",
+            XPDiagLog(@"=== App Bridge an toàn 0.6.3 trong %@, enabled=%d bridge=%d apps=%@ ===",
                       bid, p.enabled, p.appBridgeEnabled,
                       [p.bridgedBundleIDs.allObjects componentsJoinedByString:@","]);
             NSUInteger hooked = 0;
@@ -463,6 +654,91 @@ static void XPAppBridgePrefsChanged(CFNotificationCenterRef c, void *o,
                 if (dc && [dc respondsToSelector:rk])
                     XPDiagLog(@"requiredEntitlementKeys = %@",
                         ((id(*)(id,SEL))objc_msgSend)(dc,rk));
+            }
+
+            // 0.6.3: hook đích danh provider danh sách app CarPlay.
+            // Chỉ class tên chứa CarPlay/CAR/SBCarPlay + (Icon|App|History|
+            // Policy|Declaration|List), method trả object, 0-1 tham số,
+            // tên chứa application/icon/apps. Hook chỉ THÊM app đã chọn
+            // còn thiếu vào mảng app-info; mảng khác trả nguyên gốc.
+            {
+                unsigned classCount = 0;
+                Class *all = objc_copyClassList(&classCount);
+                NSUInteger listHooks = 0;
+                for (unsigned ci = 0; ci < classCount; ci++) {
+                    Class cls = all[ci];
+                    NSString *cn = NSStringFromClass(cls);
+                    NSString *lc = cn.lowercaseString;
+                    BOOL carClass = [cn hasPrefix:@"CAR"] ||
+                        [cn hasPrefix:@"CRCarPlay"] ||
+                        [cn hasPrefix:@"SBCarPlay"] ||
+                        [lc containsString:@"carplay"];
+                    if (!carClass) continue;
+                    if ([cn isEqualToString:@"CARApplicationInfo"] ||
+                        [cn isEqualToString:@"CRCarPlayAppDeclaration"]) continue;
+                    if (![lc containsString:@"icon"] &&
+                        ![lc containsString:@"app"] &&
+                        ![lc containsString:@"history"] &&
+                        ![lc containsString:@"policy"] &&
+                        ![lc containsString:@"list"]) continue;
+                    for (int metaPass = 0; metaPass < 2; metaPass++) {
+                        Class target = metaPass ? object_getClass(cls) : cls;
+                        unsigned mc = 0;
+                        Method *ms = class_copyMethodList(target, &mc);
+                        for (unsigned j = 0; j < mc; j++) {
+                            SEL sel = method_getName(ms[j]);
+                            NSString *sn = NSStringFromSelector(sel);
+                            NSString *ls = sn.lowercaseString;
+                            if ([ls hasPrefix:@"set"] ||
+                                [ls containsString:@"declaration"] ||
+                                [ls containsString:@"entitlement"]) continue;
+                            if (![ls containsString:@"application"] &&
+                                ![ls containsString:@"icon"] &&
+                                ![ls containsString:@"apps"]) continue;
+                            char ret[8] = {0};
+                            method_getReturnType(ms[j], ret, sizeof(ret));
+                            if (ret[0] != '@') continue;
+                            unsigned nargs =
+                                method_getNumberOfArguments(ms[j]) - 2;
+                            BOOL ok = NO;
+                            if (nargs == 0)
+                                ok = metaPass
+                                    ? XPHookClassMethod(cls, sel,
+                                          (IMP)XPList0Hook, @"list0")
+                                    : XPHookMethod(cls, sel,
+                                          (IMP)XPList0Hook, @"list0");
+                            else if (nargs == 1)
+                                ok = metaPass
+                                    ? XPHookClassMethod(cls, sel,
+                                          (IMP)XPList1Hook, @"list1")
+                                    : XPHookMethod(cls, sel,
+                                          (IMP)XPList1Hook, @"list1");
+                            if (ok) { listHooks++; hooked++;
+                                XPDiagLog(@"  list-provider %@%@%@",
+                                    metaPass ? @"+" : @"-", cn, sn); }
+                        }
+                        free(ms);
+                    }
+                }
+                free(all);
+                XPDiagLog(@"đã cài %lu hook provider danh sách app",
+                          (unsigned long)listHooks);
+            }
+            // Introspect CARApplicationInfo đầy đủ (method + ivar) 1 lần
+            if (cai) {
+                unsigned mc = 0;
+                Method *ms = class_copyMethodList(cai, &mc);
+                for (unsigned j = 0; j < mc; j++)
+                    XPDiagLog(@"  CARApplicationInfo -%s",
+                              sel_getName(method_getName(ms[j])));
+                free(ms);
+                unsigned ic = 0;
+                Ivar *ivs = class_copyIvarList(cai, &ic);
+                for (unsigned j = 0; j < ic; j++)
+                    XPDiagLog(@"  CARApplicationInfo ivar %s %s",
+                              ivar_getName(ivs[j]),
+                              ivar_getTypeEncoding(ivs[j]) ?: "?");
+                free(ivs);
             }
             XPDiagLog(@"đã cài %lu hook đích danh (không quét runtime/SecTask/carplayd)",
                       (unsigned long)hooked);
