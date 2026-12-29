@@ -1,18 +1,18 @@
 Package: com.xepro.carplay
-Version: 0.2.0
+Version: 0.2.1
 Architecture: iphoneos-arm64
 Maintainer: XePro
 Installed-Size: 424
 Depends: mobilesubstrate | ellekit, preferenceloader, firmware (>= 15.0), firmware (<< 19.0)
-Filename: debs/com.xepro.carplay_0.2.0_iphoneos-arm64.deb
-Size: 25044
-MD5sum: 8301c8c635881114a484d4a268de34a1
-SHA1: a09c5606a88b0defd06c0e85c0d672124580a054
-SHA256: e0d989a75ca61ba6a19b050b2a28f4de9aa7bd21927cf6e83c92b357b0099607
+Filename: debs/com.xepro.carplay_0.2.1_iphoneos-arm64.deb
+Size: 30730
+MD5sum: 8e216f8f431b46b251d4fa829a39f599
+SHA1: e929a119ce895b482442b18cba815d9c62b33b5e
+SHA256: 94aeb2140cae2ac6a287df01682c92fc0c376a0e8a4c8e12f08d75dd1c923410
 Section: Tweaks
 Description: App Bridge đưa app thường lên CarPlay + bong bóng tốc độ GPS kéo thả, cho iOS 15-18, kèm trang cài đặt trong Settings.
 Author: XePro
 Name: XePro
-Depiction: https://namkhanh030205-svg.github.io/XePro-Sileo/depictions/xepro.json
-SileoDepiction: https://namkhanh030205-svg.github.io/XePro-Sileo/depictions/xepro.json
+Depiction: https://namkhanh030205-svg.github.io/xepro-sileo/depictions/xepro.json
+SileoDepiction: https://namkhanh030205-svg.github.io/xepro-sileo/depictions/xepro.json
 
