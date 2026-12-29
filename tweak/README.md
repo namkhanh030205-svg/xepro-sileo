@@ -2,7 +2,7 @@
 
 Tên làm việc tạm thời. Sản phẩm viết từ đầu, lấy cảm hứng tính năng từ các tweak CarPlay hiện có; không chứa mã nguồn, hình ảnh hay hệ thống key của bên khác.
 
-## Trạng thái: 0.5.3 (App Bridge + hình nền/QR/âm chào thử nghiệm)
+## Trạng thái: 0.5.4 (App Bridge + hình nền/QR/âm chào thử nghiệm)
 
 Đã có:
 - Tweak nạp vào SpringBoard + tiến trình CarPlay (`com.apple.CarPlayApp`), iOS 15-18, Rootless/RootHide.
@@ -79,6 +79,10 @@ layout/                            Mục PreferenceLoader
 ## Lưu ý an toàn
 
 Không xem video/thao tác phức tạp khi xe đang chạy. Các tính năng giải trí ở giai đoạn sau nên có chế độ chỉ dùng khi xe dừng hoặc dành cho hành khách.
+
+## 0.5.4
+
+Sửa bố cục form bị chồng chữ (lưới biểu tượng, hình nền, bong bóng, màn chào, bản quyền).
 
 ## 0.5.3
 

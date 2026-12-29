@@ -662,7 +662,7 @@ static NSDictionary *XPAttachedRow(id control) {
     NSString *type = row[@"type"];
     if ([type isEqualToString:@"slider"] || [type isEqualToString:@"segmented"])
         return 82;
-    if ([type isEqualToString:@"edit"]) return 74;
+    if ([type isEqualToString:@"edit"]) return 82;
     return UITableViewAutomaticDimension;
 }
 - (NSString *)pickerLabelForRow:(NSDictionary *)row {
@@ -685,6 +685,21 @@ static NSDictionary *XPAttachedRow(id control) {
     c.detailTextLabel.numberOfLines = 0;
     c.detailTextLabel.text = row[@"sub"];
     CGFloat w = t.bounds.size.width > 0 ? t.bounds.size.width : 375;
+    if ([type isEqualToString:@"slider"] || [type isEqualToString:@"segmented"] ||
+        [type isEqualToString:@"edit"]) {
+        // Không dùng textLabel của cell (UIKit căn giữa toàn chiều cao, đè lên
+        // điều khiển bên dưới). Tự vẽ tiêu đề ở trên, điều khiển ở dưới.
+        c.textLabel.text = nil;
+        c.detailTextLabel.text = nil;
+        UILabel *title = [[UILabel alloc]
+            initWithFrame:CGRectMake(20, 8, w - 160, 24)];
+        title.text = row[@"title"];
+        title.font = [UIFont systemFontOfSize:17];
+        title.adjustsFontSizeToFitWidth = YES;
+        title.minimumScaleFactor = 0.8;
+        title.lineBreakMode = NSLineBreakByTruncatingTail;
+        [c.contentView addSubview:title];
+    }
     if ([type isEqualToString:@"toggle"]) {
         UISwitch *sw = [[UISwitch alloc] init];
         sw.on = XPBool(row[@"key"], [row[@"def"] boolValue]);
@@ -733,6 +748,8 @@ static NSDictionary *XPAttachedRow(id control) {
         UISegmentedControl *seg = [[UISegmentedControl alloc]
             initWithItems:row[@"labels"]];
         seg.frame = CGRectMake(20, 40, w - 72, 32);
+        [seg setTitleTextAttributes:@{NSFontAttributeName:
+            [UIFont systemFontOfSize:13]} forState:UIControlStateNormal];
         id current = XPGetPref(row[@"key"]) ?: row[@"def"];
         seg.selectedSegmentIndex = 0;
         NSArray *values = row[@"values"];
@@ -747,7 +764,7 @@ static NSDictionary *XPAttachedRow(id control) {
     } else if ([type isEqualToString:@"edit"]) {
         c.selectionStyle = UITableViewCellSelectionStyleNone;
         UITextField *tf = [[UITextField alloc]
-            initWithFrame:CGRectMake(20, 36, w - 72, 32)];
+            initWithFrame:CGRectMake(20, 40, w - 72, 32)];
         tf.text = XPString(row[@"key"], row[@"def"]);
         tf.placeholder = row[@"placeholder"];
         tf.borderStyle = UITextBorderStyleRoundedRect;
