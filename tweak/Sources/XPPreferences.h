@@ -97,6 +97,10 @@ extern NSString *const XPPreferencesChangedNotification;
 - (void)resetBubblePosition;
 /// YES when App Bridge should make this bundle ID CarPlay-eligible.
 - (BOOL)isBundleIDBridged:(NSString *)bundleID;
+/// Tỉ lệ hiển thị riêng từng app trên màn xe (40-120, mặc định 100).
+- (NSInteger)appSizePercentForBundleID:(NSString *)bundleID;
+/// YouTube: giao diện rộng như iPad trên màn xe.
+@property (nonatomic, readonly) BOOL youtubeWide;
 - (id)rawValueForKey:(NSString *)key;
 
 @end

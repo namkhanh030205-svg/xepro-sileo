@@ -1538,6 +1538,195 @@ static NSArray<NSDictionary *> *XPAllInstalledApps(void) {
     return apps;
 }
 
+// ---------- Chi tiết từng app: hiện trên xe + độ to nhỏ ----------
+// Chạm app trong "Đang có trên xe" (hoặc "Thêm ứng dụng") mở trang này:
+// công tắc Hiện trên xe, thanh kéo Độ to nhỏ 40-120% áp dụng ngay trên
+// màn xe (không cần respring), Về cỡ ban đầu; riêng YouTube có thêm
+// Giao diện rộng như iPad.
+static NSInteger XPAppSizePercent(NSString *bundleID) {
+    NSInteger size = 100;
+    for (NSString *part in [XPString(@"appSizes", @"") componentsSeparatedByString:@","]) {
+        NSArray *kv = [part componentsSeparatedByString:@":"];
+        if (kv.count == 2 && [((NSString *)kv[0]).lowercaseString
+                isEqualToString:bundleID.lowercaseString])
+            size = [kv[1] integerValue];
+    }
+    return MIN(MAX(size, 40), 120);
+}
+static void XPSetAppSizePercent(NSInteger size, NSString *bundleID) {
+    NSMutableDictionary *sizes = [NSMutableDictionary dictionary];
+    for (NSString *part in [XPString(@"appSizes", @"") componentsSeparatedByString:@","]) {
+        NSArray *kv = [part componentsSeparatedByString:@":"];
+        if (kv.count == 2) sizes[((NSString *)kv[0]).lowercaseString] = kv[1];
+    }
+    if (size == 100) [sizes removeObjectForKey:bundleID.lowercaseString];
+    else sizes[bundleID.lowercaseString] =
+        [NSString stringWithFormat:@"%ld", (long)MIN(MAX(size, 40), 120)];
+    NSMutableArray *parts = [NSMutableArray array];
+    for (NSString *k in sizes)
+        [parts addObject:[NSString stringWithFormat:@"%@:%@", k, sizes[k]]];
+    XPSetPref(@"appSizes", [parts componentsJoinedByString:@","]);
+}
+static NSMutableArray<NSString *> *XPSelectedIDsMutable(void) {
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSString *part in [XPString(@"bridgedBundleIDs", @"")
+            componentsSeparatedByString:@","]) {
+        NSString *bid = [part stringByTrimmingCharactersInSet:
+            NSCharacterSet.whitespaceCharacterSet].lowercaseString;
+        if (bid.length && ![out containsObject:bid]) [out addObject:bid];
+    }
+    return out;
+}
+
+@interface XPAppDetailController : UITableViewController
+@property (nonatomic, copy) NSString *bundleID;
+@property (nonatomic, copy) NSString *appName;
+@property (nonatomic, strong) UILabel *percentLabel;
+@property (nonatomic, strong) UISlider *sizeSlider;
+@end
+@implementation XPAppDetailController
+- (BOOL)isYoutube {
+    return [self.bundleID.lowercaseString
+        isEqualToString:@"com.google.ios.youtube"];
+}
+- (BOOL)isOnCar {
+    return [XPSelectedIDsMutable() containsObject:self.bundleID.lowercaseString];
+}
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = self.appName;
+    self.tableView = [[UITableView alloc] initWithFrame:self.view.bounds
+                                                  style:UITableViewStyleInsetGrouped];
+    self.tableView.dataSource = self;
+    self.tableView.delegate = self;
+    // Tiêu đề lớn kèm logo app như app mẫu.
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 0, 76)];
+    UIImageView *icon = [[UIImageView alloc]
+        initWithFrame:CGRectMake(20, 10, 56, 56)];
+    icon.image = XPAppIcon(self.bundleID, self.appName);
+    icon.layer.cornerRadius = 13;
+    icon.clipsToBounds = YES;
+    [header addSubview:icon];
+    UILabel *name = [[UILabel alloc] initWithFrame:CGRectMake(90, 22, 260, 34)];
+    name.text = self.appName;
+    name.font = [UIFont boldSystemFontOfSize:28];
+    name.adjustsFontSizeToFitWidth = YES;
+    name.minimumScaleFactor = 0.6;
+    [header addSubview:name];
+    self.tableView.tableHeaderView = header;
+}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t {
+    return self.isYoutube ? 3 : 2;
+}
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
+    return s == 1 ? 2 : 1;
+}
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
+    if (s == 1) return @"Độ to nhỏ";
+    if (s == 2) return @"Riêng cho YouTube";
+    return nil;
+}
+- (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
+    if (s == 1)
+        return @"Kéo khi ứng dụng đang mở trên xe để thấy thay đổi ngay. Không cần respring.";
+    if (s == 2)
+        return @"Chỉ áp dụng trên xe, không đổi trên iPhone. Nếu chưa đổi, đóng YouTube trên xe rồi mở lại.";
+    return nil;
+}
+- (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)ip {
+    return (ip.section == 1 && ip.row == 0) ? 104 : 56;
+}
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)ip {
+    UITableViewCell *c = [[UITableViewCell alloc]
+        initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
+    c.selectionStyle = UITableViewCellSelectionStyleNone;
+    if (ip.section == 0) {
+        c.textLabel.text = @"Hiện trên xe";
+        c.detailTextLabel.text = @"Có biểu tượng trên màn hình CarPlay";
+        c.detailTextLabel.textColor = UIColor.secondaryLabelColor;
+        UISwitch *sw = [[UISwitch alloc] init];
+        sw.on = self.isOnCar;
+        [sw addTarget:self action:@selector(onCarChanged:)
+            forControlEvents:UIControlEventValueChanged];
+        c.accessoryView = sw;
+        return c;
+    }
+    if (ip.section == 2) {
+        c.textLabel.text = @"Giao diện rộng như iPad";
+        c.detailTextLabel.text = @"Chỉ áp dụng trên xe, không đổi trên iPhone";
+        c.detailTextLabel.textColor = UIColor.secondaryLabelColor;
+        UISwitch *sw = [[UISwitch alloc] init];
+        sw.on = XPBool(@"youtubeWide", NO);
+        [sw addTarget:self action:@selector(wideChanged:)
+            forControlEvents:UIControlEventValueChanged];
+        c.accessoryView = sw;
+        return c;
+    }
+    if (ip.row == 1) {
+        c.textLabel.text = @"Về cỡ ban đầu";
+        c.textLabel.textColor = UIColor.systemBlueColor;
+        c.selectionStyle = UITableViewCellSelectionStyleDefault;
+        return c;
+    }
+    // Hàng thanh kéo: % ở giữa, nhãn nhỏ/to hai đầu.
+    CGFloat w = t.bounds.size.width - 40;
+    self.percentLabel = [[UILabel alloc]
+        initWithFrame:CGRectMake(20, 6, w, 34)];
+    self.percentLabel.textAlignment = NSTextAlignmentCenter;
+    self.percentLabel.font = [UIFont boldSystemFontOfSize:26];
+    self.percentLabel.text = [NSString stringWithFormat:@"%ld%%",
+        (long)XPAppSizePercent(self.bundleID)];
+    [c.contentView addSubview:self.percentLabel];
+    self.sizeSlider = [[UISlider alloc]
+        initWithFrame:CGRectMake(20, 44, w, 32)];
+    self.sizeSlider.minimumValue = 40;
+    self.sizeSlider.maximumValue = 120;
+    self.sizeSlider.value = XPAppSizePercent(self.bundleID);
+    self.sizeSlider.continuous = YES;
+    [self.sizeSlider addTarget:self action:@selector(sizeChanged:)
+        forControlEvents:UIControlEventValueChanged];
+    [c.contentView addSubview:self.sizeSlider];
+    UILabel *small = [[UILabel alloc] initWithFrame:CGRectMake(20, 76, w / 2, 20)];
+    small.text = @"Nhỏ, xem được nhiều";
+    small.font = [UIFont systemFontOfSize:13];
+    small.textColor = UIColor.secondaryLabelColor;
+    [c.contentView addSubview:small];
+    UILabel *big = [[UILabel alloc]
+        initWithFrame:CGRectMake(20 + w / 2, 76, w / 2, 20)];
+    big.text = @"To, dễ nhìn";
+    big.font = [UIFont systemFontOfSize:13];
+    big.textColor = UIColor.secondaryLabelColor;
+    big.textAlignment = NSTextAlignmentRight;
+    [c.contentView addSubview:big];
+    return c;
+}
+- (void)onCarChanged:(UISwitch *)sw {
+    NSMutableArray *ids = XPSelectedIDsMutable();
+    NSString *bid = self.bundleID.lowercaseString;
+    if (sw.isOn) { if (![ids containsObject:bid]) [ids addObject:bid]; }
+    else [ids removeObject:bid];
+    XPSetPref(@"bridgedBundleIDs", [ids componentsJoinedByString:@","]);
+}
+- (void)wideChanged:(UISwitch *)sw {
+    XPSetPref(@"youtubeWide", @(sw.isOn));
+}
+- (void)sizeChanged:(UISlider *)slider {
+    NSInteger percent = (NSInteger)lround(slider.value);
+    self.percentLabel.text = [NSString stringWithFormat:@"%ld%%", (long)percent];
+    // Ghi ngay từng nấc % để màn xe đổi theo tay kéo, không cần respring.
+    if (percent != XPAppSizePercent(self.bundleID))
+        XPSetAppSizePercent(percent, self.bundleID);
+}
+- (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)ip {
+    [t deselectRowAtIndexPath:ip animated:YES];
+    if (ip.section == 1 && ip.row == 1) {
+        XPSetAppSizePercent(100, self.bundleID);
+        self.sizeSlider.value = 100;
+        self.percentLabel.text = @"100%";
+    }
+}
+@end
+
 @interface XPReorderController : UITableViewController
 @property (nonatomic, weak) id parentApps;
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *items;
@@ -1600,19 +1789,10 @@ static NSArray<NSDictionary *> *XPAllInstalledApps(void) {
                 isEqualToString:bundleID.lowercaseString])
             size = [kv[1] integerValue];
     }
-    return size == 60 || size == 80 ? size : 100;
+    return MIN(MAX(size, 40), 120);
 }
 - (void)setSize:(NSInteger)size forBundleID:(NSString *)bundleID {
-    NSMutableDictionary *sizes = [NSMutableDictionary dictionary];
-    for (NSString *part in [XPString(@"appSizes", @"") componentsSeparatedByString:@","]) {
-        NSArray *kv = [part componentsSeparatedByString:@":"];
-        if (kv.count == 2) sizes[((NSString *)kv[0]).lowercaseString] = kv[1];
-    }
-    sizes[bundleID.lowercaseString] = [NSString stringWithFormat:@"%ld", (long)size];
-    NSMutableArray *parts = [NSMutableArray array];
-    for (NSString *k in sizes)
-        [parts addObject:[NSString stringWithFormat:@"%@:%@", k, sizes[k]]];
-    XPSetPref(@"appSizes", [parts componentsJoinedByString:@","]);
+    XPSetAppSizePercent(size, bundleID);
 }
 - (NSArray<NSDictionary *> *)pseudoApps {
     NSArray *all = @[
@@ -1778,31 +1958,19 @@ static NSArray<NSDictionary *> *XPAllInstalledApps(void) {
         NSInteger appRow = ip.row - (NSInteger)self.pseudoApps.count;
         if (appRow < 0 || appRow >= (NSInteger)self.selectedApps.count) return;
         NSDictionary *app = self.selectedApps[(NSUInteger)appRow];
-        UIAlertController *a = [UIAlertController
-            alertControllerWithTitle:app[@"name"]
-            message:@"Chỉnh cỡ ứng dụng trên màn xe"
-            preferredStyle:UIAlertControllerStyleActionSheet];
-        for (NSNumber *n in @[@60, @80, @100]) {
-            [a addAction:[UIAlertAction
-                actionWithTitle:[NSString stringWithFormat:@"Cỡ %@%%", n]
-                style:UIAlertActionStyleDefault handler:^(UIAlertAction *act) {
-                    [self setSize:n.integerValue forBundleID:app[@"id"]];
-                    [self.tableView reloadData];
-                }]];
-        }
-        [a addAction:[UIAlertAction actionWithTitle:@"Bỏ khỏi xe"
-            style:UIAlertActionStyleDestructive handler:^(UIAlertAction *act) {
-                NSMutableArray *ids = [self.selectedIDs mutableCopy];
-                [ids removeObject:[app[@"id"] lowercaseString]];
-                XPSetPref(@"bridgedBundleIDs", [ids componentsJoinedByString:@","]);
-                [self.tableView reloadData];
-            }]];
-        [a addAction:[UIAlertAction actionWithTitle:@"Hủy"
-            style:UIAlertActionStyleCancel handler:nil]];
-        a.popoverPresentationController.sourceView = [t cellForRowAtIndexPath:ip];
-        a.popoverPresentationController.sourceRect =
-            [t cellForRowAtIndexPath:ip].bounds;
-        [self presentViewController:a animated:YES completion:nil];
+        XPAppDetailController *vc = [[XPAppDetailController alloc] init];
+        vc.bundleID = app[@"id"];
+        vc.appName = app[@"name"];
+        [self.navigationController pushViewController:vc animated:YES];
+        return;
+    }
+    if (ip.section == 2) {
+        if (ip.row < 0 || ip.row >= (NSInteger)self.addApps.count) return;
+        NSDictionary *app = self.addApps[(NSUInteger)ip.row];
+        XPAppDetailController *vc = [[XPAppDetailController alloc] init];
+        vc.bundleID = app[@"id"];
+        vc.appName = app[@"name"];
+        [self.navigationController pushViewController:vc animated:YES];
         return;
     }
     if (ip.section == 1 && ip.row == 0) {

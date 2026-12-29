@@ -704,7 +704,7 @@ titleForFooterInSection:(NSInteger)section {
         }
         CFRelease(v);
     }
-    return size == 60 || size == 80 ? size : 100;
+    return MIN(MAX(size, 40), 120);
 }
 - (void)setSize:(NSInteger)size forBundleID:(NSString *)bundleID {
     NSMutableDictionary *sizes = [NSMutableDictionary dictionary];

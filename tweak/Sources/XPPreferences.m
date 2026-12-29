@@ -149,6 +149,19 @@ NSString *const XPPreferencesChangedNotification = @"com.xepro.carplay/ReloadPre
 - (BOOL)mouseEnabled{return [self boolForKey:@"mouseEnabled" defaultValue:NO];}
 - (NSString *)licenseKey{return [self stringForKey:@"licenseKey" defaultValue:@""];}
 
+- (NSInteger)appSizePercentForBundleID:(NSString *)bundleID {
+    if (!bundleID.length) return 100;
+    NSString *text = [self stringForKey:@"appSizes" defaultValue:@""];
+    NSInteger size = 100;
+    for (NSString *part in [text componentsSeparatedByString:@","]) {
+        NSArray *kv = [part componentsSeparatedByString:@":"];
+        if (kv.count == 2 && [((NSString *)kv[0]).lowercaseString
+                isEqualToString:bundleID.lowercaseString])
+            size = [kv[1] integerValue];
+    }
+    return MIN(MAX(size, 40), 120);
+}
+- (BOOL)youtubeWide{return [self boolForKey:@"youtubeWide" defaultValue:NO];}
 - (id)rawValueForKey:(NSString *)key { return _values[key]; }
 - (NSData *)dataForKey:(NSString *)key { id v=_values[key]; return [v isKindOfClass:[NSData class]]?v:nil; }
 - (BOOL)voiceEnabled{return [self boolForKey:@"voiceEnabled" defaultValue:NO];}

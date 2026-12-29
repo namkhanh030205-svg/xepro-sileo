@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 #import "XPOverlayController.h"
 #import "XPAppBridge.h"
+#import "XPAppScale.h"
 
 // Plain constructor instead of Logos hooks. Two host processes:
 // - SpringBoard: App Bridge eligibility hooks only.
@@ -13,6 +14,9 @@ static void XeProInit(void) {
         BOOL isCarPlay = [bundleID isEqualToString:@"com.apple.CarPlayApp"];
         BOOL isSpringBoard = [bundleID isEqualToString:@"com.apple.springboard"];
         if (!isCarPlay && !isSpringBoard) {
+            // Tiến trình app thường: chỉ chỉnh tỉ lệ/giao diện rộng
+            // nếu app được chọn đưa lên xe, còn lại thoát ngay.
+            [XPAppScale installIfNeeded];
             return;
         }
         [XPAppBridge install];

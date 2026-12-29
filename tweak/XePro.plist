@@ -4,10 +4,16 @@
 <dict>
 	<key>Filter</key>
 	<dict>
+		<key>Mode</key>
+		<string>Any</string>
 		<key>Bundles</key>
 		<array>
 			<string>com.apple.CarPlayApp</string>
 			<string>com.apple.springboard</string>
+		</array>
+		<key>Classes</key>
+		<array>
+			<string>UIApplication</string>
 		</array>
 	</dict>
 </dict>
