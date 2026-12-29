@@ -15,9 +15,73 @@ static NSString *const XPDefaultBridgedIDs =
 @interface XPAppInfo : NSObject
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, copy) NSString *bundleID;
+@property (nonatomic, copy) NSString *bundlePath;
 @end
 
 @implementation XPAppInfo
+@end
+
+// Cell riêng: logo app bo góc bên trái, tên + bundle ID, switch bên phải.
+@interface XPAppPickerCell : UITableViewCell
+@property (nonatomic, strong) UIImageView *iconView;
+@property (nonatomic, strong) UILabel *nameLabel;
+@property (nonatomic, strong) UILabel *detailLabel;
+@property (nonatomic, copy) NSString *representedBundleID;
+@end
+
+@implementation XPAppPickerCell
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style
+              reuseIdentifier:(NSString *)reuseIdentifier {
+    self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
+    if (self) {
+        _iconView = [[UIImageView alloc] init];
+        _iconView.translatesAutoresizingMaskIntoConstraints = NO;
+        _iconView.contentMode = UIViewContentModeScaleAspectFill;
+        _iconView.clipsToBounds = YES;
+        _iconView.layer.cornerRadius = 9.0;
+        _iconView.backgroundColor = [UIColor colorWithWhite:0.9 alpha:1.0];
+        [self.contentView addSubview:_iconView];
+
+        _nameLabel = [[UILabel alloc] init];
+        _nameLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        _nameLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+        _nameLabel.adjustsFontForContentSizeCategory = YES;
+        [self.contentView addSubview:_nameLabel];
+
+        _detailLabel = [[UILabel alloc] init];
+        _detailLabel.translatesAutoresizingMaskIntoConstraints = NO;
+        _detailLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
+        _detailLabel.textColor = UIColor.secondaryLabelColor;
+        _detailLabel.adjustsFontForContentSizeCategory = YES;
+        [self.contentView addSubview:_detailLabel];
+
+        [NSLayoutConstraint activateConstraints:@[
+            [_iconView.leadingAnchor constraintEqualToAnchor:self.contentView.leadingAnchor constant:16],
+            [_iconView.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
+            [_iconView.widthAnchor constraintEqualToConstant:40],
+            [_iconView.heightAnchor constraintEqualToConstant:40],
+            [_nameLabel.leadingAnchor constraintEqualToAnchor:_iconView.trailingAnchor constant:12],
+            [_nameLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.contentView.trailingAnchor constant:-8],
+            [_nameLabel.topAnchor constraintEqualToAnchor:self.contentView.topAnchor constant:8],
+            [_detailLabel.leadingAnchor constraintEqualToAnchor:_nameLabel.leadingAnchor],
+            [_detailLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.contentView.trailingAnchor constant:-8],
+            [_detailLabel.topAnchor constraintEqualToAnchor:_nameLabel.bottomAnchor constant:1],
+            [_detailLabel.bottomAnchor constraintLessThanOrEqualToAnchor:self.contentView.bottomAnchor constant:-8],
+        ]];
+    }
+    return self;
+}
+
+- (void)prepareForReuse {
+    [super prepareForReuse];
+    self.iconView.image = nil;
+    self.nameLabel.text = nil;
+    self.detailLabel.text = nil;
+    self.representedBundleID = nil;
+    self.accessoryView = nil;
+}
+
 @end
 
 @interface XPAppPickerController () <UISearchResultsUpdating, UITableViewDataSource, UITableViewDelegate>
@@ -25,6 +89,7 @@ static NSString *const XPDefaultBridgedIDs =
 @property (nonatomic, strong) NSArray<XPAppInfo *> *allApps;
 @property (nonatomic, strong) NSArray<XPAppInfo *> *visibleApps;
 @property (nonatomic, strong) NSMutableSet<NSString *> *selectedIDs;
+@property (nonatomic, strong) NSCache<NSString *, UIImage *> *iconCache;
 @end
 
 @implementation XPAppPickerController
@@ -96,6 +161,7 @@ static NSString *const XPDefaultBridgedIDs =
 
 - (void)addAppWithName:(NSString *)name
               bundleID:(NSString *)bundleID
+            bundlePath:(NSString *)bundlePath
                   into:(NSMutableDictionary<NSString *, XPAppInfo *> *)apps {
     if (![bundleID isKindOfClass:[NSString class]] || bundleID.length == 0) {
         return;
@@ -110,11 +176,16 @@ static NSString *const XPDefaultBridgedIDs =
             ![cleanName isEqualToString:lowerID]) {
             existing.name = cleanName;
         }
+        if (existing.bundlePath.length == 0 &&
+            [bundlePath isKindOfClass:[NSString class]] && bundlePath.length > 0) {
+            existing.bundlePath = bundlePath;
+        }
         return;
     }
     XPAppInfo *info = [[XPAppInfo alloc] init];
     info.name = cleanName;
     info.bundleID = lowerID;
+    info.bundlePath = [bundlePath isKindOfClass:[NSString class]] ? bundlePath : nil;
     apps[lowerID] = info;
 }
 
@@ -158,7 +229,13 @@ static NSString *const XPDefaultBridgedIDs =
             }
             name = nil;
         }
-        [self addAppWithName:name bundleID:lowerID into:apps];
+        NSString *bundlePath = nil;
+        id bundleURL = [self callObject:proxy
+                               selector:NSSelectorFromString(@"bundleURL")];
+        if ([bundleURL isKindOfClass:[NSURL class]]) {
+            bundlePath = [(NSURL *)bundleURL path];
+        }
+        [self addAppWithName:name bundleID:lowerID bundlePath:bundlePath into:apps];
       } @catch (NSException *exception) {
         continue;
       }
@@ -182,7 +259,7 @@ static NSString *const XPDefaultBridgedIDs =
         if (![name isKindOfClass:[NSString class]] || name.length == 0) {
             name = info[@"CFBundleName"];
         }
-        [self addAppWithName:name bundleID:bundleID into:apps];
+        [self addAppWithName:name bundleID:bundleID bundlePath:appPath into:apps];
     } @catch (NSException *exception) {
     }
 }
@@ -245,7 +322,7 @@ static NSString *const XPDefaultBridgedIDs =
         @"com.zhiliaoapp.musically": @"TikTok",
     };
     for (NSString *bundleID in self.selectedIDs ?: @[]) {
-        [self addAppWithName:knownNames[bundleID] bundleID:bundleID into:byID];
+        [self addAppWithName:knownNames[bundleID] bundleID:bundleID bundlePath:nil into:byID];
     }
 
     NSMutableArray<XPAppInfo *> *apps = [byID.allValues mutableCopy];
@@ -253,6 +330,135 @@ static NSString *const XPDefaultBridgedIDs =
         return [a.name localizedStandardCompare:b.name];
     }];
     return apps;
+}
+
+
+#pragma mark - App icons (runtime lookup, cached, crash-safe)
+
+- (UIImage *)placeholderIconForApp:(XPAppInfo *)app {
+    @try {
+        CGFloat size = 40.0;
+        CGFloat scale = UIScreen.mainScreen.scale;
+        UIGraphicsBeginImageContextWithOptions(CGSizeMake(size, size), NO, scale);
+        UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, size, size)
+                                                        cornerRadius:9.0];
+        [[UIColor colorWithWhite:0.85 alpha:1.0] setFill];
+        [path fill];
+        NSString *letter = app.name.length > 0
+            ? [app.name substringToIndex:1].uppercaseString : @"?";
+        NSDictionary *attrs = @{
+            NSFontAttributeName: [UIFont boldSystemFontOfSize:18],
+            NSForegroundColorAttributeName: UIColor.darkGrayColor,
+        };
+        CGSize textSize = [letter sizeWithAttributes:attrs];
+        [letter drawAtPoint:CGPointMake((size - textSize.width) / 2.0,
+                                        (size - textSize.height) / 2.0)
+             withAttributes:attrs];
+        UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+        UIGraphicsEndImageContext();
+        return image;
+    } @catch (NSException *exception) {
+        return nil;
+    }
+}
+
+// Icon hệ thống qua API riêng của UIKit (tra cứu runtime):
+// +[UIImage _applicationIconImageForBundleIdentifier:format:scale:]
+// format 2 cho icon lớn (~60pt), thử dần 1, 0 nếu không có.
+- (UIImage *)systemIconForBundleID:(NSString *)bundleID {
+    @try {
+        SEL selector = NSSelectorFromString(
+            @"_applicationIconImageForBundleIdentifier:format:scale:");
+        if (![UIImage respondsToSelector:selector]) {
+            return nil;
+        }
+        CGFloat scale = UIScreen.mainScreen.scale;
+        for (NSNumber *format in @[@2, @1, @0]) {
+            UIImage *image = ((UIImage * (*)(id, SEL, NSString *, NSInteger, CGFloat))objc_msgSend)(
+                [UIImage class], selector, bundleID, format.integerValue, scale);
+            if ([image isKindOfClass:[UIImage class]] && image.size.width > 0) {
+                return image;
+            }
+        }
+    } @catch (NSException *exception) {
+    }
+    return nil;
+}
+
+// Dự phòng: đọc file icon PNG ngay trong thư mục .app theo Info.plist.
+- (UIImage *)iconFromBundlePath:(NSString *)bundlePath {
+    @try {
+        if (bundlePath.length == 0) {
+            return nil;
+        }
+        NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:
+            [bundlePath stringByAppendingPathComponent:@"Info.plist"]];
+        NSMutableArray<NSString *> *names = [NSMutableArray array];
+        id icons = info[@"CFBundleIcons"];
+        if ([icons isKindOfClass:[NSDictionary class]]) {
+            id primary = icons[@"CFBundlePrimaryIcon"];
+            if ([primary isKindOfClass:[NSDictionary class]] &&
+                [primary[@"CFBundleIconFiles"] isKindOfClass:[NSArray class]]) {
+                [names addObjectsFromArray:primary[@"CFBundleIconFiles"]];
+            }
+        }
+        if ([info[@"CFBundleIconFiles"] isKindOfClass:[NSArray class]]) {
+            [names addObjectsFromArray:info[@"CFBundleIconFiles"]];
+        }
+        [names addObjectsFromArray:@[@"AppIcon60x60", @"AppIcon", @"Icon"]];
+        NSFileManager *fm = NSFileManager.defaultManager;
+        for (NSString *name in names) {
+            if (![name isKindOfClass:[NSString class]] || name.length == 0) {
+                continue;
+            }
+            NSString *base = name.stringByDeletingPathExtension;
+            for (NSString *suffix in @[@"@3x.png", @"@2x.png", @".png", @"@3x", @"@2x", @""]) {
+                NSString *file = [bundlePath stringByAppendingPathComponent:
+                                  [base stringByAppendingString:suffix]];
+                if ([fm fileExistsAtPath:file]) {
+                    UIImage *image = [UIImage imageWithContentsOfFile:file];
+                    if (image) {
+                        return image;
+                    }
+                }
+            }
+        }
+    } @catch (NSException *exception) {
+    }
+    return nil;
+}
+
+- (UIImage *)loadIconForApp:(XPAppInfo *)app {
+    UIImage *image = [self systemIconForBundleID:app.bundleID];
+    if (!image) {
+        image = [self iconFromBundlePath:app.bundlePath];
+    }
+    return image;
+}
+
+- (void)applyIconForApp:(XPAppInfo *)app toCell:(XPAppPickerCell *)cell {
+    cell.representedBundleID = app.bundleID;
+    UIImage *cached = [self.iconCache objectForKey:app.bundleID];
+    if (cached) {
+        cell.iconView.image = cached;
+        return;
+    }
+    cell.iconView.image = [self placeholderIconForApp:app];
+    NSString *bundleID = app.bundleID;
+    __weak XPAppPickerCell *weakCell = cell;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        UIImage *image = [self loadIconForApp:app];
+        if (!image) {
+            return;
+        }
+        [self.iconCache setObject:image forKey:bundleID];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            XPAppPickerCell *strongCell = weakCell;
+            if ([strongCell.representedBundleID isEqualToString:bundleID]) {
+                strongCell.iconView.image = image;
+            }
+        });
+    });
 }
 
 #pragma mark - Lifecycle
@@ -267,6 +473,11 @@ static NSString *const XPDefaultBridgedIDs =
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
     [self.view addSubview:self.tableView];
+    self.iconCache = [[NSCache alloc] init];
+    self.iconCache.countLimit = 200;
+    [self.tableView registerClass:[XPAppPickerCell class]
+           forCellReuseIdentifier:XPAppPickerCellID];
+    self.tableView.rowHeight = 56.0;
     self.selectedIDs = [self loadSelectedIDs];
     self.allApps = [self loadInstalledUserApps];
     self.visibleApps = self.allApps;
@@ -313,28 +524,26 @@ titleForFooterInSection:(NSInteger)section {
 
 - (UITableViewCell *)tableView:(UITableView *)tableView
          cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    UITableViewCell *cell =
-        [tableView dequeueReusableCellWithIdentifier:XPAppPickerCellID];
-    if (!cell) {
-        cell = [[UITableViewCell alloc]
-            initWithStyle:UITableViewCellStyleSubtitle
-          reuseIdentifier:XPAppPickerCellID];
-    }
+    XPAppPickerCell *cell =
+        [tableView dequeueReusableCellWithIdentifier:XPAppPickerCellID
+                                        forIndexPath:indexPath];
     if (self.visibleApps.count == 0) {
-        cell.textLabel.text = self.allApps.count == 0
+        cell.nameLabel.text = self.allApps.count == 0
             ? @"Không đọc được danh sách app"
             : @"Không tìm thấy app";
-        cell.detailTextLabel.text = self.allApps.count == 0
+        cell.detailLabel.text = self.allApps.count == 0
             ? @"Hãy dùng ô nhập tay bundle ID hoặc bật Hiện mọi app ở trang trước."
             : nil;
+        cell.iconView.image = nil;
         cell.accessoryView = nil;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
         return cell;
     }
 
     XPAppInfo *app = self.visibleApps[indexPath.row];
-    cell.textLabel.text = app.name;
-    cell.detailTextLabel.text = app.bundleID;
+    cell.nameLabel.text = app.name;
+    cell.detailLabel.text = app.bundleID;
+    [self applyIconForApp:app toCell:cell];
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
 
     UISwitch *toggle = [[UISwitch alloc] init];
