@@ -44,6 +44,48 @@ extern NSString *const XPPreferencesChangedNotification;
 @property (nonatomic, readonly) BOOL telexEnabled;
 @property (nonatomic, readonly) BOOL mouseEnabled;
 @property (nonatomic, readonly) NSString *licenseKey;
+@property (nonatomic, readonly) BOOL voiceEnabled;
+@property (nonatomic, readonly) BOOL voiceHeySiri;
+@property (nonatomic, readonly) BOOL voiceSteering;
+@property (nonatomic, readonly) BOOL voiceAI;
+@property (nonatomic, readonly) BOOL voiceReading;
+@property (nonatomic, readonly) BOOL splitRemember;
+@property (nonatomic, readonly) BOOL splitOpenDoubleTap;
+@property (nonatomic, readonly) BOOL splitOpenHold;
+@property (nonatomic, readonly) BOOL splitFloatingButton;
+@property (nonatomic, readonly) NSString *splitFavorite2;
+@property (nonatomic, readonly) NSString *splitFavorite3;
+@property (nonatomic, readonly) CGFloat splitRatio;
+@property (nonatomic, readonly) NSInteger bubbleShape;
+@property (nonatomic, readonly) CGFloat bubbleSizePercent;
+@property (nonatomic, readonly) NSString *bubbleColorHex;
+@property (nonatomic, readonly) BOOL bubbleShowWarningSign;
+@property (nonatomic, readonly) BOOL bubbleShowTurn;
+@property (nonatomic, readonly) BOOL bubbleTransparent;
+@property (nonatomic, readonly) CGFloat bubbleOpacity;
+@property (nonatomic, readonly) BOOL bubbleAutoRun;
+@property (nonatomic, readonly) BOOL bubbleAutoClose;
+@property (nonatomic, readonly) NSString *speedSource;
+@property (nonatomic, readonly) NSInteger overspeedThreshold;
+@property (nonatomic, readonly) NSInteger overspeedStyle;
+@property (nonatomic, readonly) double bubbleTestUntil;
+@property (nonatomic, readonly) NSString *language;
+@property (nonatomic, readonly) BOOL gridPreviewWide;
+@property (nonatomic, readonly) NSInteger gridIconSize;
+@property (nonatomic, readonly) double gridApplyStamp;
+@property (nonatomic, readonly) BOOL greetScreenEnabled;
+@property (nonatomic, readonly) BOOL greetPersonal;
+@property (nonatomic, readonly) NSString *greetName;
+@property (nonatomic, readonly) NSString *greetScreenText;
+@property (nonatomic, readonly) BOOL greetStartupSound;
+@property (nonatomic, readonly) BOOL greetSpeak;
+@property (nonatomic, readonly) NSString *greetVoiceSource;
+@property (nonatomic, readonly) NSString *greetVoiceStyle;
+@property (nonatomic, readonly, nullable) NSData *greetAudioData;
+@property (nonatomic, readonly, nullable) NSData *lenXeAudioData;
+@property (nonatomic, readonly, nullable) NSData *xuongXeAudioData;
+@property (nonatomic, readonly) NSString *lenXeAudioName;
+@property (nonatomic, readonly) NSString *xuongXeAudioName;
 /// Normalized center (0...1). x < 0 means "not set yet".
 @property (nonatomic, readonly) CGPoint bubbleCenter;
 
@@ -53,6 +95,7 @@ extern NSString *const XPPreferencesChangedNotification;
 - (void)resetBubblePosition;
 /// YES when App Bridge should make this bundle ID CarPlay-eligible.
 - (BOOL)isBundleIDBridged:(NSString *)bundleID;
+- (id)rawValueForKey:(NSString *)key;
 
 @end
 

@@ -5,6 +5,6 @@ include $(THEOS)/makefiles/common.mk
 APPLICATION_NAME = XeProApp
 XeProApp_FILES = main.m XPAppDelegate.m ../Sources/XPPreferences.m ../Sources/XPVietQR.m
 XeProApp_CFLAGS = -fobjc-arc -Wall -Wextra -Wno-unused-parameter
-XeProApp_FRAMEWORKS = UIKit Speech AVFoundation CoreImage
+XeProApp_FRAMEWORKS = UIKit Speech AVFoundation CoreImage UniformTypeIdentifiers
 XeProApp_INSTALL_PATH = /Applications
 include $(THEOS_MAKE_PATH)/application.mk

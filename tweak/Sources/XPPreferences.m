@@ -142,6 +142,51 @@ NSString *const XPPreferencesChangedNotification = @"com.xepro.carplay/ReloadPre
 - (BOOL)telexEnabled{return [self boolForKey:@"telexEnabled" defaultValue:NO];}
 - (BOOL)mouseEnabled{return [self boolForKey:@"mouseEnabled" defaultValue:NO];}
 - (NSString *)licenseKey{return [self stringForKey:@"licenseKey" defaultValue:@""];}
+
+- (id)rawValueForKey:(NSString *)key { return _values[key]; }
+- (NSData *)dataForKey:(NSString *)key { id v=_values[key]; return [v isKindOfClass:[NSData class]]?v:nil; }
+- (BOOL)voiceEnabled{return [self boolForKey:@"voiceEnabled" defaultValue:NO];}
+- (BOOL)voiceHeySiri{return [self boolForKey:@"voiceHeySiri" defaultValue:YES];}
+- (BOOL)voiceSteering{return [self boolForKey:@"voiceSteering" defaultValue:YES];}
+- (BOOL)voiceAI{return [self boolForKey:@"voiceAI" defaultValue:NO];}
+- (BOOL)voiceReading{return [self boolForKey:@"voiceReading" defaultValue:YES];}
+- (BOOL)splitRemember{return [self boolForKey:@"splitRemember" defaultValue:YES];}
+- (BOOL)splitOpenDoubleTap{return [self boolForKey:@"splitOpenDoubleTap" defaultValue:YES];}
+- (BOOL)splitOpenHold{return [self boolForKey:@"splitOpenHold" defaultValue:YES];}
+- (BOOL)splitFloatingButton{return [self boolForKey:@"splitFloatingButton" defaultValue:NO];}
+- (NSString *)splitFavorite2{return [self stringForKey:@"splitFavorite2" defaultValue:@"Bản đồ + YouTube"];}
+- (NSString *)splitFavorite3{return [self stringForKey:@"splitFavorite3" defaultValue:@"Bản đồ + YouTube + Nhạc"];}
+- (CGFloat)splitRatio{double v=[self doubleForKey:@"splitRatio" defaultValue:0.66];return (CGFloat)MIN(MAX(v,0.2),0.85);}
+- (NSInteger)bubbleShape{return (NSInteger)[self doubleForKey:@"bubbleShape" defaultValue:0];}
+- (CGFloat)bubbleSizePercent{double v=[self doubleForKey:@"bubbleSizePercent" defaultValue:100];return (CGFloat)MIN(MAX(v,50),150);}
+- (NSString *)bubbleColorHex{return [self stringForKey:@"bubbleColorHex" defaultValue:@"101820"];}
+- (BOOL)bubbleShowWarningSign{return [self boolForKey:@"bubbleShowWarningSign" defaultValue:YES];}
+- (BOOL)bubbleShowTurn{return [self boolForKey:@"bubbleShowTurn" defaultValue:YES];}
+- (BOOL)bubbleTransparent{return [self boolForKey:@"bubbleTransparent" defaultValue:NO];}
+- (CGFloat)bubbleOpacity{double v=[self doubleForKey:@"bubbleOpacity" defaultValue:1.0];return (CGFloat)MIN(MAX(v,0.1),1.0);}
+- (BOOL)bubbleAutoRun{return [self boolForKey:@"bubbleAutoRun" defaultValue:YES];}
+- (BOOL)bubbleAutoClose{return [self boolForKey:@"bubbleAutoClose" defaultValue:YES];}
+- (NSString *)speedSource{return [self stringForKey:@"speedSource" defaultValue:@"GPS"];}
+- (NSInteger)overspeedThreshold{return (NSInteger)MIN(MAX([self doubleForKey:@"overspeedThreshold" defaultValue:0],0),20);}
+- (NSInteger)overspeedStyle{return (NSInteger)[self doubleForKey:@"overspeedStyle" defaultValue:0];}
+- (double)bubbleTestUntil{return [self doubleForKey:@"bubbleTestUntil" defaultValue:0];}
+- (NSString *)language{return [self stringForKey:@"language" defaultValue:@"auto"];}
+- (BOOL)gridPreviewWide{return [self boolForKey:@"gridPreviewWide" defaultValue:NO];}
+- (NSInteger)gridIconSize{return (NSInteger)[self doubleForKey:@"gridIconSize" defaultValue:2];}
+- (double)gridApplyStamp{return [self doubleForKey:@"gridApplyStamp" defaultValue:0];}
+- (BOOL)greetScreenEnabled{return [self boolForKey:@"greetScreenEnabled" defaultValue:NO];}
+- (BOOL)greetPersonal{return [self boolForKey:@"greetPersonal" defaultValue:YES];}
+- (NSString *)greetName{return [self stringForKey:@"greetName" defaultValue:@""];}
+- (NSString *)greetScreenText{return [self stringForKey:@"greetScreenText" defaultValue:@"Chúc bạn một hành trình thật tuyệt vời!"];}
+- (BOOL)greetStartupSound{return [self boolForKey:@"greetStartupSound" defaultValue:YES];}
+- (BOOL)greetSpeak{return [self boolForKey:@"greetSpeak" defaultValue:NO];}
+- (NSString *)greetVoiceSource{return [self stringForKey:@"greetVoiceSource" defaultValue:@"Giọng Việt của iPhone"];}
+- (NSString *)greetVoiceStyle{return [self stringForKey:@"greetVoiceStyle" defaultValue:@"Ấm áp"];}
+- (NSData *)greetAudioData{return [self dataForKey:@"greetAudioData"];}
+- (NSData *)lenXeAudioData{return [self dataForKey:@"lenXeAudioData"];}
+- (NSData *)xuongXeAudioData{return [self dataForKey:@"xuongXeAudioData"];}
+- (NSString *)lenXeAudioName{return [self stringForKey:@"lenXeAudioName" defaultValue:@""];}
+- (NSString *)xuongXeAudioName{return [self stringForKey:@"xuongXeAudioName" defaultValue:@""];}
 - (CGPoint)bubbleCenter {
     if (!_values[@"bubbleCenterX"] || !_values[@"bubbleCenterY"]) {
         return CGPointMake(-1, -1);

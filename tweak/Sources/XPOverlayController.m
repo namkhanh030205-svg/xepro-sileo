@@ -12,11 +12,16 @@
 @interface XPOverlayWindow : UIWindow
 @property (nonatomic, weak) UIView *touchTarget;
 @property (nonatomic, weak) UIView *qrCard;
+@property (nonatomic, strong) NSMutableArray<UIView *> *extraTargets;
 @end
 
 @implementation XPOverlayWindow
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
-    for (UIView *target in @[self.qrCard ?: [NSNull null], self.touchTarget ?: [NSNull null]]) {
+    NSMutableArray *targets = [NSMutableArray array];
+    if (self.qrCard) [targets addObject:self.qrCard];
+    if (self.touchTarget) [targets addObject:self.touchTarget];
+    [targets addObjectsFromArray:self.extraTargets ?: @[]];
+    for (UIView *target in targets) {
         if (![target isKindOfClass:[UIView class]] || target.hidden || target.alpha < 0.05) continue;
         CGPoint tp = [self convertPoint:point toView:target];
         if ([target pointInside:tp withEvent:event]) return target;
@@ -48,6 +53,15 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
     UILabel *_telexLabel;
     NSMutableString *_telexText;
     UIView *_cursor;
+    UIView *_greetCard;
+    UILabel *_greetLabel;
+    UIButton *_splitButton;
+    UIView *_splitDivider;
+    UILabel *_splitLeftLabel;
+    UILabel *_splitRightLabel;
+    BOOL _splitOpen;
+    BOOL _greetDismissed;
+    AVAudioPlayer *_audioPlayer;
     CLLocationManager *_locationManager;
     NSTimer *_sceneTimer;
     double _lastSpeedKmh;
@@ -120,25 +134,95 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
 - (void)speak:(NSString *)text {
     @try {
         XPPreferences *prefs = XPPreferences.sharedPreferences;
-        if (!prefs.enabled || !prefs.greetingEnabled || text.length == 0) return;
+        if (!prefs.enabled || !(prefs.greetingEnabled || prefs.greetSpeak) || text.length == 0) return;
         if (!_synth) _synth = [[AVSpeechSynthesizer alloc] init];
         AVSpeechUtterance *u = [AVSpeechUtterance speechUtteranceWithString:text];
         u.voice = [AVSpeechSynthesisVoice voiceWithLanguage:@"vi-VN"];
-        u.rate = 0.48;
+        u.rate = [prefs.greetVoiceStyle isEqualToString:@"Nhẹ nhàng"] ? 0.42
+            : [prefs.greetVoiceStyle isEqualToString:@"Vui vẻ"] ? 0.55 : 0.48;
+        u.pitchMultiplier = [prefs.greetVoiceStyle isEqualToString:@"Ấm áp"] ? 0.92 : 1.0;
         u.volume = (float)prefs.greetingVolume;
         [_synth speakUtterance:u];
     } @catch (NSException *e) {}
+}
+
+- (void)playAudioData:(NSData *)data {
+    @try {
+        if (!data.length) return;
+        NSError *err = nil;
+        _audioPlayer = [[AVAudioPlayer alloc] initWithData:data error:&err];
+        if (!_audioPlayer) return;
+        _audioPlayer.volume = (float)XPPreferences.sharedPreferences.greetingVolume;
+        [_audioPlayer prepareToPlay];
+        [_audioPlayer play];
+    } @catch (NSException *e) {}
+}
+- (void)greetCardTapped { _greetDismissed = YES; [self refreshOverlay]; }
+- (void)toggleSplitPanel {
+    _splitOpen = !_splitOpen;
+    if (_splitOpen) {
+        CFPreferencesSetAppValue(CFSTR("splitEnabled"), (__bridge CFPropertyListRef)@YES,
+                                 (__bridge CFStringRef)XPPreferencesDomain);
+        CFPreferencesAppSynchronize((__bridge CFStringRef)XPPreferencesDomain);
+        [XPPreferences.sharedPreferences reload];
+    }
+    [self refreshOverlay];
+}
+- (void)splitButtonHeld:(UILongPressGestureRecognizer *)g {
+    if (g.state == UIGestureRecognizerStateBegan &&
+        XPPreferences.sharedPreferences.splitOpenHold) [self toggleSplitPanel];
+}
+- (void)splitButtonPan:(UIPanGestureRecognizer *)g {
+    CGPoint t = [g translationInView:g.view.superview];
+    g.view.center = CGPointMake(g.view.center.x + t.x, g.view.center.y + t.y);
+    [g setTranslation:CGPointZero inView:g.view.superview];
+}
+- (void)layoutSplitInBounds:(CGRect)bounds ratio:(CGFloat)ratio {
+    CGFloat dividerX = bounds.size.width * ratio;
+    _splitPanel.frame = CGRectMake(dividerX, 0, bounds.size.width - dividerX, bounds.size.height);
+    _splitDivider.frame = CGRectMake(dividerX - 10, 0, 20, bounds.size.height);
+    _splitLeftLabel.frame = CGRectMake(8, 10, dividerX - 16, 60);
+    _splitRightLabel.frame = CGRectMake(dividerX + 8, 10, bounds.size.width - dividerX - 16, 60);
+    _splitLabel.frame = CGRectInset(_splitPanel.bounds, 10, 70);
+}
+- (void)splitDividerPan:(UIPanGestureRecognizer *)g {
+    UIView *root = _window.rootViewController.view;
+    if (!root || root.bounds.size.width == 0) return;
+    CGFloat ratio = [g locationInView:root].x / root.bounds.size.width;
+    ratio = MIN(MAX(ratio, 0.2), 0.85);
+    if (g.state == UIGestureRecognizerStateEnded &&
+        XPPreferences.sharedPreferences.splitRemember) {
+        CFPreferencesSetAppValue(CFSTR("splitRatio"), (__bridge CFPropertyListRef)@(ratio),
+                                 (__bridge CFStringRef)XPPreferencesDomain);
+        CFPreferencesAppSynchronize((__bridge CFStringRef)XPPreferencesDomain);
+        [XPPreferences.sharedPreferences reload];
+    }
+    [self layoutSplitInBounds:root.bounds ratio:ratio];
+}
+- (void)splitDividerDoubleTap {
+    // Đổi chỗ hai ô: hoán đổi nhãn bộ ưa thích trái/phải.
+    NSString *tmp = _splitLeftLabel.text;
+    _splitLeftLabel.text = _splitRightLabel.text;
+    _splitRightLabel.text = tmp;
 }
 - (void)sceneDidChange:(NSNotification *)notification {
     XPPreferences *prefs = XPPreferences.sharedPreferences;
     if ([notification.name isEqualToString:UISceneDidDisconnectNotification]) {
         [self startSceneTimer];
-        if (_wasConnected) [self speak:prefs.greetingDisconnectText];
+        if (_wasConnected) {
+            [self speak:prefs.greetingDisconnectText];
+            [self playAudioData:prefs.xuongXeAudioData];
+        }
         _wasConnected = NO;
         _qrDismissed = NO;
+        _greetDismissed = NO;
+        if (prefs.bubbleAutoClose) _window.hidden = YES;
     } else if ([self carPlayScene]) {
         if (!_wasConnected) {
             _wasConnected = YES;
+            _greetDismissed = NO;
+            if (prefs.greetStartupSound) [self playAudioData:prefs.greetAudioData];
+            [self playAudioData:prefs.lenXeAudioData];
             [self speak:prefs.greetingConnectText];
             if (prefs.qrEnabled && prefs.qrShowOnConnect) _qrDismissed = NO;
         }
@@ -187,12 +271,15 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
 
 - (void)refreshOverlay {
     XPPreferences *prefs = XPPreferences.sharedPreferences;
-    BOOL bubbleOn = prefs.enabled && prefs.speedBubbleEnabled;
+    BOOL testing = prefs.bubbleTestUntil > [NSDate date].timeIntervalSince1970;
+    BOOL bubbleOn = prefs.enabled && (prefs.speedBubbleEnabled || testing) &&
+                    (!prefs.bubbleAutoRun || _wasConnected || testing || !prefs.bubbleAutoClose);
+    BOOL greetOn = prefs.enabled && prefs.greetScreenEnabled && _wasConnected && !_greetDismissed;
     BOOL wallpaperOn = prefs.enabled && prefs.wallpaperEnabled;
     BOOL qrOn = prefs.enabled && prefs.qrEnabled && !_qrDismissed &&
                 (prefs.qrShowOnConnect ? _wasConnected : YES);
     UIWindowScene *scene = [self carPlayScene];
-    if ((!bubbleOn && !wallpaperOn && !qrOn && !prefs.splitEnabled && !prefs.telexEnabled && !prefs.mouseEnabled) || !scene) {
+    if ((!bubbleOn && !wallpaperOn && !qrOn && !greetOn && !prefs.splitEnabled && !prefs.splitFloatingButton && !prefs.telexEnabled && !prefs.mouseEnabled) || !scene) {
         _window.hidden = YES;
         return;
     }
@@ -260,6 +347,63 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
         _cursor.layer.cornerRadius = 9;
         _cursor.userInteractionEnabled = NO;
         [root addSubview:_cursor];
+        // Màn chào khi kết nối xe, chạm để đóng.
+        _greetCard = [[UIView alloc] init];
+        _greetCard.backgroundColor = [UIColor colorWithWhite:0.07 alpha:0.92];
+        _greetCard.layer.cornerRadius = 24;
+        _greetLabel = [[UILabel alloc] init];
+        _greetLabel.textColor = UIColor.whiteColor;
+        _greetLabel.textAlignment = NSTextAlignmentCenter;
+        _greetLabel.numberOfLines = 0;
+        _greetLabel.font = [UIFont boldSystemFontOfSize:30];
+        [_greetCard addSubview:_greetLabel];
+        [_greetCard addGestureRecognizer:
+            [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(greetCardTapped)]];
+        [root addSubview:_greetCard];
+        // Nút chia màn hình nổi, kéo được; chạm mở/đóng bảng chia, giữ cũng mở.
+        _splitButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        [_splitButton setTitle:@"▦" forState:UIControlStateNormal];
+        _splitButton.titleLabel.font = [UIFont systemFontOfSize:24];
+        _splitButton.backgroundColor = [UIColor colorWithWhite:0.1 alpha:0.85];
+        _splitButton.layer.cornerRadius = 26;
+        _splitButton.frame = CGRectMake(16, 120, 52, 52);
+        [_splitButton addTarget:self action:@selector(toggleSplitPanel)
+               forControlEvents:UIControlEventTouchUpInside];
+        [_splitButton addGestureRecognizer:
+            [[UILongPressGestureRecognizer alloc] initWithTarget:self
+                                                         action:@selector(splitButtonHeld:)]];
+        [_splitButton addGestureRecognizer:
+            [[UIPanGestureRecognizer alloc] initWithTarget:self
+                                                    action:@selector(splitButtonPan:)]];
+        [root addSubview:_splitButton];
+        // Thanh chia kéo đổi độ lớn, chạm 2 lần đổi chỗ hai ô.
+        _splitDivider = [[UIView alloc] init];
+        _splitDivider.backgroundColor = [UIColor colorWithWhite:1 alpha:0.55];
+        _splitDivider.layer.cornerRadius = 3;
+        [_splitDivider addGestureRecognizer:
+            [[UIPanGestureRecognizer alloc] initWithTarget:self
+                                                    action:@selector(splitDividerPan:)]];
+        UITapGestureRecognizer *divTap = [[UITapGestureRecognizer alloc]
+            initWithTarget:self action:@selector(splitDividerDoubleTap)];
+        divTap.numberOfTapsRequired = 2;
+        [_splitDivider addGestureRecognizer:divTap];
+        [root addSubview:_splitDivider];
+        _splitLeftLabel = [[UILabel alloc] init];
+        _splitRightLabel = [[UILabel alloc] init];
+        for (UILabel *l in @[_splitLeftLabel, _splitRightLabel]) {
+            l.textColor = UIColor.whiteColor;
+            l.textAlignment = NSTextAlignmentCenter;
+            l.numberOfLines = 0;
+            l.font = [UIFont boldSystemFontOfSize:20];
+            [root addSubview:l];
+        }
+        _window.extraTargets = [NSMutableArray arrayWithObjects:
+            _greetCard, _splitButton, _splitDivider, nil];
+        __weak typeof(self) weakBubble = self;
+        _bubble.didDoubleTap = ^{
+            if (XPPreferences.sharedPreferences.splitOpenDoubleTap)
+                [weakBubble toggleSplitPanel];
+        };
     }
     _window.frame = scene.coordinateSpace.bounds;
     _window.rootViewController.view.frame = _window.bounds;
@@ -281,8 +425,26 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
     }
     _bubble.hidden = !bubbleOn;
     if (bubbleOn) {
+        [_bubble configureShape:prefs.bubbleShape sizePercent:prefs.bubbleSizePercent
+                       colorHex:prefs.bubbleColorHex transparent:prefs.bubbleTransparent
+                        opacity:prefs.bubbleOpacity showWarningSign:prefs.bubbleShowWarningSign
+                       showTurn:prefs.bubbleShowTurn overspeedThreshold:prefs.overspeedThreshold
+                 overspeedStyle:prefs.overspeedStyle];
         [_bubble applySize:prefs.bubbleSize inBounds:bounds normalizedCenter:prefs.bubbleCenter];
     }
+    _greetCard.hidden = !greetOn;
+    if (greetOn) {
+        CGFloat gw = MIN(bounds.size.width * 0.7, 560.0);
+        CGFloat gh = MIN(bounds.size.height * 0.55, 320.0);
+        _greetCard.frame = CGRectMake((bounds.size.width - gw) / 2,
+                                      (bounds.size.height - gh) / 2, gw, gh);
+        _greetLabel.frame = CGRectInset(_greetCard.bounds, 24, 20);
+        NSString *hello = (prefs.greetPersonal && prefs.greetName.length)
+            ? [NSString stringWithFormat:@"Xin chào %@!", prefs.greetName] : @"Xin chào!";
+        _greetLabel.text = [NSString stringWithFormat:@"%@\n\n%@\n\nChạm để đóng",
+                            hello, prefs.greetScreenText];
+    }
+    _splitButton.hidden = !(prefs.enabled && prefs.splitFloatingButton);
     _qrCard.hidden = !qrOn;
     if (qrOn) {
         NSString *payload = [XPVietQR payloadWithBankBIN:prefs.qrBankBIN
@@ -305,15 +467,19 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
             : @"Chưa nhập đủ mã ngân hàng / số tài khoản trong Cài đặt → XePro";
     }
     // Chia đôi: bảng phụ bên phải (đồng hồ + tốc độ), app chính giữ bên trái.
-    _splitPanel.hidden = !prefs.splitEnabled;
-    if (prefs.splitEnabled) {
-        CGFloat w = bounds.size.width * 0.34;
-        _splitPanel.frame = CGRectMake(bounds.size.width - w - 12, 12, w, bounds.size.height - 24);
-        _splitLabel.frame = _splitPanel.bounds;
+    BOOL splitOn = prefs.enabled && (prefs.splitEnabled || _splitOpen);
+    _splitPanel.hidden = !splitOn;
+    _splitDivider.hidden = !splitOn;
+    _splitLeftLabel.hidden = !splitOn;
+    _splitRightLabel.hidden = !splitOn;
+    if (splitOn) {
+        [self layoutSplitInBounds:bounds ratio:prefs.splitRatio];
+        _splitLeftLabel.text = prefs.splitFavorite2;
+        _splitRightLabel.text = prefs.splitFavorite3;
         NSDateFormatter *fmt = [[NSDateFormatter alloc] init];
         fmt.dateFormat = @"HH:mm\nEEEE dd/MM";
         fmt.locale = [NSLocale localeWithLocaleIdentifier:@"vi_VN"];
-        _splitLabel.text = [NSString stringWithFormat:@"%@\n\n%.0f km/h",
+        _splitLabel.text = [NSString stringWithFormat:@"%@\n\n%.0f km/h\n\nKéo thanh giữa để đổi độ lớn, chạm 2 lần để đổi chỗ",
             [fmt stringFromDate:[NSDate date]], MAX(_lastSpeedKmh, 0)];
     }
     // Telex: bảng gõ chữ ở đáy màn hình (chạm phím trên xe khi xe dừng).
@@ -348,7 +514,7 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
         }
     }
     _window.hidden = NO;
-    if (!prefs.splitEnabled && !prefs.mouseEnabled && !prefs.telexEnabled) {
+    if (!prefs.splitEnabled && !prefs.mouseEnabled && !prefs.telexEnabled && !testing && !greetOn) {
         [_sceneTimer invalidate];
         _sceneTimer = nil;
     } else if (!_sceneTimer) {
@@ -359,7 +525,9 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
 
 - (void)updateBubbleText {
     XPPreferences *prefs = XPPreferences.sharedPreferences;
-    [_bubble updateSpeedKmh:_lastSpeedKmh
+    double shown = prefs.bubbleTestUntil > [NSDate date].timeIntervalSince1970
+        ? 58 : _lastSpeedKmh;
+    [_bubble updateSpeedKmh:shown
                  speedLimit:prefs.speedLimit
              warnOverspeed:prefs.warnOverspeed];
 }

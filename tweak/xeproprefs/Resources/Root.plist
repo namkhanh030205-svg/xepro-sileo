@@ -8,7 +8,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>Bản thử nghiệm 0.3.0. Bong bóng áp dụng ngay; App Bridge cần respring (hoặc ngắt/kết nối lại CarPlay) sau khi đổi danh sách app.</string>
+			<string>Bản thử nghiệm 0.5.0. Bong bóng áp dụng ngay; App Bridge cần respring (hoặc ngắt/kết nối lại CarPlay) sau khi đổi danh sách app.</string>
 			<key>label</key>
 			<string>XePro</string>
 		</dict>
@@ -25,6 +25,32 @@
 			<string>enabled</string>
 			<key>label</key>
 			<string>Bật XePro</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>auto</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>language</string>
+			<key>label</key>
+			<string>Ngôn ngữ</string>
+			<key>validTitles</key>
+			<array>
+				<string>Tự động</string>
+				<string>Tiếng Việt</string>
+				<string>English</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>auto</string>
+				<string>vi</string>
+				<string>en</string>
+			</array>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -99,6 +125,232 @@
 			<string>warnOverspeed</string>
 			<key>label</key>
 			<string>Viền đỏ khi quá tốc độ</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>bubbleShape</string>
+			<key>label</key>
+			<string>Hình dạng bong bóng</string>
+			<key>validTitles</key>
+			<array>
+				<string>Viên thuốc dọc</string>
+				<string>Viên thuốc ngang</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+			</array>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>100.0</real>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>bubbleSizePercent</string>
+			<key>label</key>
+			<string>Kích thước bong bóng (%)</string>
+			<key>max</key>
+			<real>150.0</real>
+			<key>min</key>
+			<real>50.0</real>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string>101820</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>bubbleColorHex</string>
+			<key>label</key>
+			<string>Màu bong bóng (mã HEX)</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>bubbleShowWarningSign</string>
+			<key>label</key>
+			<string>Hiện biển cảnh báo</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>bubbleShowTurn</string>
+			<key>label</key>
+			<string>Hiện hướng rẽ</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>bubbleTransparent</string>
+			<key>label</key>
+			<string>Bong bóng trong suốt</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>1.0</real>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>bubbleOpacity</string>
+			<key>label</key>
+			<string>Độ mờ bong bóng</string>
+			<key>max</key>
+			<real>1.0</real>
+			<key>min</key>
+			<real>0.0</real>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>bubbleAutoRun</string>
+			<key>label</key>
+			<string>Tự chạy khi kết nối CarPlay</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>bubbleAutoClose</string>
+			<key>label</key>
+			<string>Tự đóng khi ngắt CarPlay</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>GPS</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>speedSource</string>
+			<key>label</key>
+			<string>Nguồn tốc độ</string>
+			<key>validTitles</key>
+			<array>
+				<string>GPS</string>
+				<string>Vietmap Live</string>
+				<string>GOFA</string>
+				<string>WYN</string>
+				<string>Navitel</string>
+				<string>VML V2</string>
+				<string>AI Maps</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>GPS</string>
+				<string>Vietmap Live</string>
+				<string>GOFA</string>
+				<string>WYN</string>
+				<string>Navitel</string>
+				<string>VML V2</string>
+				<string>AI Maps</string>
+			</array>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>0.0</real>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>overspeedThreshold</string>
+			<key>label</key>
+			<string>Ngưỡng cảnh báo quá tốc độ (km/h)</string>
+			<key>max</key>
+			<real>20.0</real>
+			<key>min</key>
+			<real>0.0</real>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>overspeedStyle</string>
+			<key>label</key>
+			<string>Kiểu cảnh báo quá tốc độ</string>
+			<key>validTitles</key>
+			<array>
+				<string>Viền đỏ</string>
+				<string>Nhấp nháy</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+			</array>
 		</dict>
 		<dict>
 			<key>action</key>
@@ -445,6 +697,140 @@
 			<string>Câu chào xuống xe</string>
 		</dict>
 		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>greetScreenEnabled</string>
+			<key>label</key>
+			<string>Hiện màn hình chào</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>greetPersonal</string>
+			<key>label</key>
+			<string>Chào theo tên cá nhân</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>greetName</string>
+			<key>label</key>
+			<string>Tên hiển thị khi chào</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string>Chúc bạn một hành trình thật tuyệt vời!</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>greetScreenText</string>
+			<key>label</key>
+			<string>Nội dung màn hình chào</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>greetStartupSound</string>
+			<key>label</key>
+			<string>Âm thanh khởi động</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>greetSpeak</string>
+			<key>label</key>
+			<string>Đọc lời chào</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>Giọng Việt của iPhone</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>greetVoiceSource</string>
+			<key>label</key>
+			<string>Nguồn giọng đọc</string>
+			<key>validTitles</key>
+			<array>
+				<string>Giọng Việt của iPhone</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>Giọng Việt của iPhone</string>
+			</array>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>Ấm áp</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>greetVoiceStyle</string>
+			<key>label</key>
+			<string>Phong cách giọng đọc</string>
+			<key>validTitles</key>
+			<array>
+				<string>Ấm áp</string>
+				<string>Nhẹ nhàng</string>
+				<string>Vui vẻ</string>
+				<string>Trang trọng</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>Ấm áp</string>
+				<string>Nhẹ nhàng</string>
+				<string>Vui vẻ</string>
+				<string>Trang trọng</string>
+			</array>
+		</dict>
+		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
@@ -470,7 +856,49 @@
 			<key>PostNotification</key>
 			<string>com.xepro.carplay/ReloadPrefs</string>
 			<key>cell</key>
-			<string>PSSliderCell</string>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>gridPreviewWide</string>
+			<key>label</key>
+			<string>Xem trước lưới màn rộng</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<integer>2</integer>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>gridIconSize</string>
+			<key>label</key>
+			<string>Kích thước biểu tượng</string>
+			<key>validTitles</key>
+			<array>
+				<string>Rất nhỏ</string>
+				<string>Nhỏ</string>
+				<string>Mặc định</string>
+				<string>Lớn</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+				<integer>3</integer>
+			</array>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
 			<key>default</key>
 			<integer>0</integer>
 			<key>defaults</key>
@@ -478,19 +906,29 @@
 			<key>key</key>
 			<string>gridColumns</string>
 			<key>label</key>
-			<string>Số cột (0 = mặc định)</string>
-			<key>max</key>
-			<integer>8</integer>
-			<key>min</key>
-			<integer>0</integer>
-			<key>showValue</key>
-			<true/>
+			<string>Số cột</string>
+			<key>validTitles</key>
+			<array>
+				<string>Mặc định</string>
+				<string>5 cột</string>
+				<string>6 cột</string>
+				<string>7 cột</string>
+				<string>8 cột</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>5</integer>
+				<integer>6</integer>
+				<integer>7</integer>
+				<integer>8</integer>
+			</array>
 		</dict>
 		<dict>
 			<key>PostNotification</key>
 			<string>com.xepro.carplay/ReloadPrefs</string>
 			<key>cell</key>
-			<string>PSSliderCell</string>
+			<string>PSLinkListCell</string>
 			<key>default</key>
 			<integer>0</integer>
 			<key>defaults</key>
@@ -498,13 +936,101 @@
 			<key>key</key>
 			<string>gridRows</string>
 			<key>label</key>
-			<string>Số hàng (0 = mặc định)</string>
-			<key>max</key>
-			<integer>5</integer>
-			<key>min</key>
-			<integer>0</integer>
-			<key>showValue</key>
+			<string>Số hàng</string>
+			<key>validTitles</key>
+			<array>
+				<string>Mặc định</string>
+				<string>2 hàng</string>
+				<string>3 hàng</string>
+				<string>4 hàng</string>
+				<string>5 hàng</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>2</integer>
+				<integer>3</integer>
+				<integer>4</integer>
+				<integer>5</integer>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Điều khiển XePro bằng giọng nói. Chỉ dùng khi xe dừng hoặc cho hành khách.</string>
+			<key>label</key>
+			<string>Giọng nói</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>voiceEnabled</string>
+			<key>label</key>
+			<string>Bật điều khiển giọng nói</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
 			<true/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>voiceHeySiri</string>
+			<key>label</key>
+			<string>Kích hoạt bằng “Hey Siri”</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>voiceSteering</string>
+			<key>label</key>
+			<string>Nút giọng nói trên vô lăng</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>voiceAI</string>
+			<key>label</key>
+			<string>Trợ lý AI</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>voiceReading</string>
+			<key>label</key>
+			<string>Đọc thông báo</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -525,6 +1051,62 @@
 			<string>splitEnabled</string>
 			<key>label</key>
 			<string>Chia đôi màn hình (bảng phụ đồng hồ + tốc độ)</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>splitRemember</string>
+			<key>label</key>
+			<string>Nhớ trạng thái chia màn hình</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>splitOpenDoubleTap</string>
+			<key>label</key>
+			<string>Mở bằng chạm hai lần</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>splitOpenHold</string>
+			<key>label</key>
+			<string>Mở bằng nhấn giữ</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>splitFloatingButton</string>
+			<key>label</key>
+			<string>Nút nổi chia màn hình</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>
