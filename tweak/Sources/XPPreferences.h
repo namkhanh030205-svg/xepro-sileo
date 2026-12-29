@@ -19,6 +19,22 @@ extern NSString *const XPPreferencesChangedNotification;
 @property (nonatomic, readonly) BOOL bridgeAllUserApps;
 /// Bundle IDs the user listed for App Bridge (lowercased).
 @property (nonatomic, readonly) NSSet<NSString *> *bridgedBundleIDs;
+/// Đợt 1: hình nền / QR nhận tiền / âm chào (mặc định tắt).
+@property (nonatomic, readonly) BOOL wallpaperEnabled;
+@property (nonatomic, readonly) NSInteger wallpaperStyle; // 0 màu, 1 ảnh
+@property (nonatomic, readonly) NSString *wallpaperColorHex;
+@property (nonatomic, readonly) CGFloat wallpaperOpacity;
+@property (nonatomic, readonly, nullable) NSData *wallpaperImageData;
+@property (nonatomic, readonly) BOOL qrEnabled;
+@property (nonatomic, readonly) BOOL qrShowOnConnect;
+@property (nonatomic, readonly) NSString *qrBankBIN;
+@property (nonatomic, readonly) NSString *qrAccount;
+@property (nonatomic, readonly) NSString *qrName;
+@property (nonatomic, readonly) NSString *qrAmount;
+@property (nonatomic, readonly) NSString *qrNote;
+@property (nonatomic, readonly) BOOL greetingEnabled;
+@property (nonatomic, readonly) NSString *greetingConnectText;
+@property (nonatomic, readonly) NSString *greetingDisconnectText;
 /// Normalized center (0...1). x < 0 means "not set yet".
 @property (nonatomic, readonly) CGPoint bubbleCenter;
 

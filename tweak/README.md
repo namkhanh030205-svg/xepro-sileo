@@ -2,7 +2,7 @@
 
 Tên làm việc tạm thời. Sản phẩm viết từ đầu, lấy cảm hứng tính năng từ các tweak CarPlay hiện có; không chứa mã nguồn, hình ảnh hay hệ thống key của bên khác.
 
-## Trạng thái: 0.2.4 (App Bridge thử nghiệm)
+## Trạng thái: 0.3.0 (App Bridge + hình nền/QR/âm chào thử nghiệm)
 
 Đã có:
 - Tweak nạp vào SpringBoard + tiến trình CarPlay (`com.apple.CarPlayApp`), iOS 15-18, Rootless/RootHide.
@@ -12,7 +12,9 @@ Tên làm việc tạm thời. Sản phẩm viết từ đầu, lấy cảm hứ
 - Lớp phủ chỉ nhận chạm đúng vào bong bóng, không chặn thao tác CarPlay bên dưới.
 - Trang cài đặt trong **Settings → XePro** (bật/tắt, kích thước, giới hạn, đặt lại vị trí), áp dụng ngay không cần respring.
 
-Chưa có (giai đoạn sau): chia màn hình, bàn phím Telex, giọng nói tiếng Việt, hình nền/lưới icon, QR nhận tiền, dùng thử/key/thanh toán, nguồn Sileo.
+- Danh sách chọn app kèm logo; hình nền màu/ảnh phủ mờ; QR nhận tiền VietQR (xem trước trong Settings, hiện trên màn xe, chạm đóng); âm chào tiếng Việt khi kết nối/ngắt CarPlay. Các mục mới mặc định tắt.
+
+Chưa có (giai đoạn sau): chia màn hình, bàn phím Telex/chuột, giọng nói điều khiển, dùng thử/key/thanh toán.
 
 ## Tương thích
 

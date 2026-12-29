@@ -8,7 +8,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>Bản thử nghiệm 0.2.4. Bong bóng áp dụng ngay; App Bridge cần respring (hoặc ngắt/kết nối lại CarPlay) sau khi đổi danh sách app.</string>
+			<string>Bản thử nghiệm 0.3.0. Bong bóng áp dụng ngay; App Bridge cần respring (hoặc ngắt/kết nối lại CarPlay) sau khi đổi danh sách app.</string>
 			<key>label</key>
 			<string>XePro</string>
 		</dict>
@@ -170,7 +170,277 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>Chia màn hình, bàn phím Telex, giọng nói tiếng Việt và bản quyền sẽ được thêm theo từng giai đoạn sau khi App Bridge chạy ổn trên máy thật.</string>
+			<string>Lớp màu/ảnh phủ mờ trên màn CarPlay, chỉnh độ mờ thấp để không che nội dung. Chọn ảnh xong tự bật kiểu ảnh.</string>
+			<key>label</key>
+			<string>Hình nền màn xe</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>wallpaperEnabled</string>
+			<key>label</key>
+			<string>Bật hình nền</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>wallpaperStyle</string>
+			<key>label</key>
+			<string>Kiểu hình nền</string>
+			<key>validTitles</key>
+			<array>
+				<string>Màu</string>
+				<string>Ảnh</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+			</array>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>0A84FF</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>wallpaperColorHex</string>
+			<key>label</key>
+			<string>Màu nền</string>
+			<key>validTitles</key>
+			<array>
+				<string>Xanh dương</string>
+				<string>Tím</string>
+				<string>Hồng</string>
+				<string>Cam</string>
+				<string>Xanh lá</string>
+				<string>Đen</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>0A84FF</string>
+				<string>BF5AF2</string>
+				<string>FF375F</string>
+				<string>FF9F0A</string>
+				<string>30D158</string>
+				<string>000000</string>
+			</array>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>chooseWallpaperImage</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>Chọn ảnh hình nền từ thư viện</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>0.35</real>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>wallpaperOpacity</string>
+			<key>label</key>
+			<string>Độ mờ hình nền</string>
+			<key>max</key>
+			<real>0.9</real>
+			<key>min</key>
+			<real>0.05</real>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Mã BIN ngân hàng: Vietcombank 970436, Techcombank 970407, MB 970422, BIDV 970418, VietinBank 970415, ACB 970416, VPBank 970432, TPBank 970423, Sacombank 970403, Agribank 970405. Kiểm tra QR bằng nút xem trước trước khi dùng.</string>
+			<key>label</key>
+			<string>QR nhận tiền (VietQR)</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>qrEnabled</string>
+			<key>label</key>
+			<string>Hiện QR trên màn xe</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>qrShowOnConnect</string>
+			<key>label</key>
+			<string>Tự hiện khi kết nối CarPlay</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>qrBankBIN</string>
+			<key>label</key>
+			<string>Mã ngân hàng (BIN)</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>qrAccount</string>
+			<key>label</key>
+			<string>Số tài khoản</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>qrName</string>
+			<key>label</key>
+			<string>Tên chủ tài khoản</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>qrAmount</string>
+			<key>label</key>
+			<string>Số tiền (để trống = khách tự nhập)</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string></string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>qrNote</string>
+			<key>label</key>
+			<string>Nội dung chuyển khoản</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>detail</key>
+			<string>XPQRPreviewController</string>
+			<key>label</key>
+			<string>Xem trước QR</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Đọc câu chào bằng giọng tiếng Việt khi kết nối/ngắt CarPlay.</string>
+			<key>label</key>
+			<string>Âm chào</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>greetingEnabled</string>
+			<key>label</key>
+			<string>Bật âm chào</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string>Xin chào, chúc bạn lái xe an toàn</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>greetingConnectText</string>
+			<key>label</key>
+			<string>Câu chào lên xe</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>default</key>
+			<string>Tạm biệt, hẹn gặp lại</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>greetingDisconnectText</string>
+			<key>label</key>
+			<string>Câu chào xuống xe</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Chia màn hình, bàn phím Telex/chuột, giọng nói và bản quyền sẽ thêm theo từng đợt sau khi App Bridge chạy ổn trên máy thật.</string>
 			<key>label</key>
 			<string>Sắp có</string>
 		</dict>

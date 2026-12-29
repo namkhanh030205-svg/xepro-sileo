@@ -7,9 +7,9 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = XePro
 
-XePro_FILES = Sources/Tweak.m Sources/XPPreferences.m Sources/XPSpeedBubbleView.m Sources/XPOverlayController.m Sources/XPAppBridge.m
+XePro_FILES = Sources/Tweak.m Sources/XPPreferences.m Sources/XPSpeedBubbleView.m Sources/XPOverlayController.m Sources/XPAppBridge.m Sources/XPVietQR.m
 XePro_CFLAGS = -fobjc-arc -Wall -Wextra -Wno-unused-parameter
-XePro_FRAMEWORKS = UIKit CoreLocation QuartzCore
+XePro_FRAMEWORKS = UIKit CoreLocation QuartzCore AVFoundation CoreImage
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 

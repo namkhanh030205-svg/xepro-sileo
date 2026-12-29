@@ -16,6 +16,7 @@ static NSString *const XPDefaultBridgedIDs =
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, copy) NSString *bundleID;
 @property (nonatomic, copy) NSString *bundlePath;
+@property (nonatomic, strong) id proxy;
 @end
 
 @implementation XPAppInfo
@@ -163,6 +164,13 @@ static NSString *const XPDefaultBridgedIDs =
               bundleID:(NSString *)bundleID
             bundlePath:(NSString *)bundlePath
                   into:(NSMutableDictionary<NSString *, XPAppInfo *> *)apps {
+    [self addAppWithName:name bundleID:bundleID bundlePath:bundlePath proxy:nil into:apps];
+}
+- (void)addAppWithName:(NSString *)name
+              bundleID:(NSString *)bundleID
+            bundlePath:(NSString *)bundlePath
+                 proxy:(id)proxy
+                  into:(NSMutableDictionary<NSString *, XPAppInfo *> *)apps {
     if (![bundleID isKindOfClass:[NSString class]] || bundleID.length == 0) {
         return;
     }
@@ -180,11 +188,19 @@ static NSString *const XPDefaultBridgedIDs =
             [bundlePath isKindOfClass:[NSString class]] && bundlePath.length > 0) {
             existing.bundlePath = bundlePath;
         }
+        if (!existing.proxy && proxy) existing.proxy = proxy;
+        // Giữ nguyên hoa/thường gốc của bundle ID: API lấy logo phân biệt
+        // hoa thường (ph.telegra.Telegraph), hạ chữ thường sẽ ra ô trống.
+        if ([existing.bundleID isEqualToString:lowerID] &&
+            ![bundleID isEqualToString:lowerID]) {
+            existing.bundleID = bundleID;
+        }
         return;
     }
     XPAppInfo *info = [[XPAppInfo alloc] init];
     info.name = cleanName;
-    info.bundleID = lowerID;
+    info.bundleID = bundleID; // giữ hoa/thường gốc cho logo
+    info.proxy = proxy;
     info.bundlePath = [bundlePath isKindOfClass:[NSString class]] ? bundlePath : nil;
     apps[lowerID] = info;
 }
@@ -235,7 +251,7 @@ static NSString *const XPDefaultBridgedIDs =
         if ([bundleURL isKindOfClass:[NSURL class]]) {
             bundlePath = [(NSURL *)bundleURL path];
         }
-        [self addAppWithName:name bundleID:lowerID bundlePath:bundlePath into:apps];
+        [self addAppWithName:name bundleID:bundleID bundlePath:bundlePath proxy:proxy into:apps];
       } @catch (NSException *exception) {
         continue;
       }
@@ -373,13 +389,16 @@ static NSString *const XPDefaultBridgedIDs =
             return nil;
         }
         CGFloat scale = UIScreen.mainScreen.scale;
-        for (NSNumber *format in @[@2, @1, @0]) {
+        UIImage *best = nil;
+        for (NSInteger format = 0; format <= 12; format++) {
             UIImage *image = ((UIImage * (*)(id, SEL, NSString *, NSInteger, CGFloat))objc_msgSend)(
-                [UIImage class], selector, bundleID, format.integerValue, scale);
-            if ([image isKindOfClass:[UIImage class]] && image.size.width > 0) {
-                return image;
+                [UIImage class], selector, bundleID, format, scale);
+            if ([image isKindOfClass:[UIImage class]] && image.size.width >= 20) {
+                if (!best || image.size.width > best.size.width) best = image;
+                if (best.size.width >= 60) break;
             }
         }
+        return best;
     } @catch (NSException *exception) {
     }
     return nil;
@@ -405,7 +424,33 @@ static NSString *const XPDefaultBridgedIDs =
         if ([info[@"CFBundleIconFiles"] isKindOfClass:[NSArray class]]) {
             [names addObjectsFromArray:info[@"CFBundleIconFiles"]];
         }
-        [names addObjectsFromArray:@[@"AppIcon60x60", @"AppIcon", @"Icon"]];
+        for (NSString *key in @[@"CFBundleIcons~ipad", @"CFBundleIcons~iphone"]) {
+            id d = info[key];
+            if ([d isKindOfClass:[NSDictionary class]]) {
+                id prim = d[@"CFBundlePrimaryIcon"];
+                if ([prim isKindOfClass:[NSDictionary class]] &&
+                    [prim[@"CFBundleIconFiles"] isKindOfClass:[NSArray class]])
+                    [names addObjectsFromArray:prim[@"CFBundleIconFiles"]];
+            }
+        }
+        if ([info[@"CFBundleIconFile"] isKindOfClass:[NSString class]])
+            [names addObject:info[@"CFBundleIconFile"]];
+        [names addObjectsFromArray:@[@"AppIcon60x60", @"AppIcon76x76", @"AppIcon83.5x83.5", @"AppIcon", @"Icon", @"icon"]];
+        // Quét thư mục .app tìm file logo lớn nhất (AppIcon*/Icon*.png).
+        @try {
+            NSString *bestFile = nil; unsigned long long bestSize = 0;
+            for (NSString *f in [NSFileManager.defaultManager contentsOfDirectoryAtPath:bundlePath error:NULL] ?: @[]) {
+                NSString *lf = f.lowercaseString;
+                if (([lf hasPrefix:@"appicon"] || [lf hasPrefix:@"icon"]) &&
+                    [lf hasSuffix:@".png"]) {
+                    NSDictionary *attrs = [NSFileManager.defaultManager
+                        attributesOfItemAtPath:[bundlePath stringByAppendingPathComponent:f] error:NULL];
+                    unsigned long long sz = [attrs[NSFileSize] unsignedLongLongValue];
+                    if (sz > bestSize) { bestSize = sz; bestFile = f; }
+                }
+            }
+            if (bestFile) [names insertObject:bestFile atIndex:0];
+        } @catch (NSException *e) {}
         NSFileManager *fm = NSFileManager.defaultManager;
         for (NSString *name in names) {
             if (![name isKindOfClass:[NSString class]] || name.length == 0) {
@@ -428,12 +473,48 @@ static NSString *const XPDefaultBridgedIDs =
     return nil;
 }
 
+- (UIImage *)proxyIconForApp:(XPAppInfo *)app {
+    @try {
+        id proxy = app.proxy;
+        if (!proxy) return nil;
+        for (NSString *selName in @[@"iconDataForVariant:", @"_iconDataForVariant:"]) {
+            SEL sel = NSSelectorFromString(selName);
+            if (![proxy respondsToSelector:sel]) continue;
+            for (NSInteger v = 0; v <= 4; v++) {
+                id data = ((id (*)(id, SEL, NSInteger))objc_msgSend)(proxy, sel, v);
+                if ([data isKindOfClass:[NSData class]] && [(NSData *)data length] > 0) {
+                    UIImage *img = [UIImage imageWithData:data];
+                    if (img) return img;
+                }
+            }
+        }
+        for (NSString *selName in @[@"_iconForVariant:", @"iconForVariant:", @"iconImageForVariant:"]) {
+            SEL sel = NSSelectorFromString(selName);
+            if (![proxy respondsToSelector:sel]) continue;
+            for (NSInteger v = 0; v <= 4; v++) {
+                id img = ((id (*)(id, SEL, NSInteger))objc_msgSend)(proxy, sel, v);
+                if ([img isKindOfClass:[UIImage class]]) return img;
+            }
+        }
+    } @catch (NSException *e) {}
+    return nil;
+}
+- (UIImage *)normalizedIcon:(UIImage *)image {
+    if (!image) return nil;
+    @try {
+        CGFloat size = 40.0, scale = UIScreen.mainScreen.scale;
+        UIGraphicsBeginImageContextWithOptions(CGSizeMake(size, size), NO, scale);
+        [image drawInRect:CGRectMake(0, 0, size, size)];
+        UIImage *out = UIGraphicsGetImageFromCurrentImageContext();
+        UIGraphicsEndImageContext();
+        return out ?: image;
+    } @catch (NSException *e) { return image; }
+}
 - (UIImage *)loadIconForApp:(XPAppInfo *)app {
     UIImage *image = [self systemIconForBundleID:app.bundleID];
-    if (!image) {
-        image = [self iconFromBundlePath:app.bundlePath];
-    }
-    return image;
+    if (!image) image = [self proxyIconForApp:app];
+    if (!image) image = [self iconFromBundlePath:app.bundlePath];
+    return [self normalizedIcon:image];
 }
 
 - (void)applyIconForApp:(XPAppInfo *)app toCell:(XPAppPickerCell *)cell {
@@ -499,7 +580,7 @@ static NSString *const XPDefaultBridgedIDs =
         NSMutableArray<XPAppInfo *> *filtered = [NSMutableArray array];
         for (XPAppInfo *app in self.allApps) {
             if ([app.name.lowercaseString containsString:query] ||
-                [app.bundleID containsString:query]) {
+                [app.bundleID.lowercaseString containsString:query]) {
                 [filtered addObject:app];
             }
         }
@@ -547,7 +628,7 @@ titleForFooterInSection:(NSInteger)section {
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
 
     UISwitch *toggle = [[UISwitch alloc] init];
-    toggle.on = [self.selectedIDs containsObject:app.bundleID];
+    toggle.on = [self.selectedIDs containsObject:app.bundleID.lowercaseString];
     toggle.tag = indexPath.row;
     [toggle addTarget:self
                action:@selector(toggleChanged:)
@@ -562,9 +643,9 @@ titleForFooterInSection:(NSInteger)section {
     }
     XPAppInfo *app = self.visibleApps[toggle.tag];
     if (toggle.isOn) {
-        [self.selectedIDs addObject:app.bundleID];
+        [self.selectedIDs addObject:app.bundleID.lowercaseString];
     } else {
-        [self.selectedIDs removeObject:app.bundleID];
+        [self.selectedIDs removeObject:app.bundleID.lowercaseString];
     }
     [self saveSelectedIDs];
 }

@@ -115,6 +115,24 @@ NSString *const XPPreferencesChangedNotification = @"com.xepro.carplay/ReloadPre
     return NO;
 }
 
+- (NSString *)stringForKey:(NSString *)key defaultValue:(NSString *)def {
+    id v=_values[key]; return [v isKindOfClass:[NSString class]]?v:def;
+}
+- (BOOL)wallpaperEnabled{return [self boolForKey:@"wallpaperEnabled" defaultValue:NO];}
+- (NSInteger)wallpaperStyle{return (NSInteger)[self doubleForKey:@"wallpaperStyle" defaultValue:0];}
+- (NSString *)wallpaperColorHex{return [self stringForKey:@"wallpaperColorHex" defaultValue:@"0A84FF"];}
+- (CGFloat)wallpaperOpacity{double v=[self doubleForKey:@"wallpaperOpacity" defaultValue:0.35];return (CGFloat)MIN(MAX(v,0.0),1.0);}
+- (NSData *)wallpaperImageData{id v=_values[@"wallpaperImageData"];return [v isKindOfClass:[NSData class]]?v:nil;}
+- (BOOL)qrEnabled{return [self boolForKey:@"qrEnabled" defaultValue:NO];}
+- (BOOL)qrShowOnConnect{return [self boolForKey:@"qrShowOnConnect" defaultValue:NO];}
+- (NSString *)qrBankBIN{return [self stringForKey:@"qrBankBIN" defaultValue:@""];}
+- (NSString *)qrAccount{return [self stringForKey:@"qrAccount" defaultValue:@""];}
+- (NSString *)qrName{return [self stringForKey:@"qrName" defaultValue:@""];}
+- (NSString *)qrAmount{return [self stringForKey:@"qrAmount" defaultValue:@""];}
+- (NSString *)qrNote{return [self stringForKey:@"qrNote" defaultValue:@""];}
+- (BOOL)greetingEnabled{return [self boolForKey:@"greetingEnabled" defaultValue:NO];}
+- (NSString *)greetingConnectText{return [self stringForKey:@"greetingConnectText" defaultValue:@"Xin chào, chúc bạn lái xe an toàn"];}
+- (NSString *)greetingDisconnectText{return [self stringForKey:@"greetingDisconnectText" defaultValue:@"Tạm biệt, hẹn gặp lại"];}
 - (CGPoint)bubbleCenter {
     if (!_values[@"bubbleCenterX"] || !_values[@"bubbleCenterY"]) {
         return CGPointMake(-1, -1);
