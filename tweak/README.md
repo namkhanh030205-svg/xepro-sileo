@@ -2,7 +2,7 @@
 
 Tên làm việc tạm thời. Sản phẩm viết từ đầu, lấy cảm hứng tính năng từ các tweak CarPlay hiện có; không chứa mã nguồn, hình ảnh hay hệ thống key của bên khác.
 
-## Trạng thái: 0.2.2 (App Bridge thử nghiệm)
+## Trạng thái: 0.2.3 (App Bridge thử nghiệm)
 
 Đã có:
 - Tweak nạp vào SpringBoard + tiến trình CarPlay (`com.apple.CarPlayApp`), iOS 15-18, Rootless/RootHide.

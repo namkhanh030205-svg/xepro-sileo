@@ -94,23 +94,35 @@ static NSString *const XPDefaultBridgedIDs =
     }
 }
 
-- (NSArray<XPAppInfo *> *)loadInstalledUserAppsUnsafe {
-    Class workspaceClass = NSClassFromString(@"LSApplicationWorkspace");
-    if (!workspaceClass) {
-        dlopen("/System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices",
-               RTLD_LAZY);
-        workspaceClass = NSClassFromString(@"LSApplicationWorkspace");
+- (void)addAppWithName:(NSString *)name
+              bundleID:(NSString *)bundleID
+                  into:(NSMutableDictionary<NSString *, XPAppInfo *> *)apps {
+    if (![bundleID isKindOfClass:[NSString class]] || bundleID.length == 0) {
+        return;
     }
-    id workspace = [self callObject:workspaceClass
-                           selector:NSSelectorFromString(@"defaultWorkspace")];
-    NSArray *proxies = [self callObject:workspace
-                               selector:NSSelectorFromString(@"allApplications")];
-    if (![proxies isKindOfClass:[NSArray class]]) {
-        return @[];
+    NSString *lowerID = bundleID.lowercaseString;
+    NSString *cleanName = [name isKindOfClass:[NSString class]] && name.length > 0
+        ? name : lowerID;
+    XPAppInfo *existing = apps[lowerID];
+    if (existing) {
+        // Ưu tiên tên thật hơn tên tạm bằng bundle ID.
+        if ([existing.name isEqualToString:lowerID] &&
+            ![cleanName isEqualToString:lowerID]) {
+            existing.name = cleanName;
+        }
+        return;
     }
+    XPAppInfo *info = [[XPAppInfo alloc] init];
+    info.name = cleanName;
+    info.bundleID = lowerID;
+    apps[lowerID] = info;
+}
 
-    NSMutableArray<XPAppInfo *> *apps = [NSMutableArray array];
-    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+- (void)collectFromProxies:(NSArray *)proxies
+                      into:(NSMutableDictionary<NSString *, XPAppInfo *> *)apps {
+    if (![proxies isKindOfClass:[NSArray class]]) {
+        return;
+    }
     for (id proxy in proxies) {
       @try {
         NSString *bundleID = [self callObject:proxy
@@ -119,37 +131,124 @@ static NSString *const XPDefaultBridgedIDs =
             continue;
         }
         NSString *lowerID = bundleID.lowercaseString;
-        if ([seen containsObject:lowerID]) {
-            continue;
-        }
-        // Chỉ app người dùng cài; app hệ thống/Apple đã có sẵn trên CarPlay.
         NSString *type = [self callObject:proxy
                                  selector:NSSelectorFromString(@"applicationType")];
-        if ([type isKindOfClass:[NSString class]] &&
-            ![type isEqualToString:@"User"]) {
+        NSString *lowerType = [type isKindOfClass:[NSString class]]
+            ? type.lowercaseString : @"";
+        // Chỉ bỏ app hệ thống của Apple (đã có sẵn trên CarPlay).
+        // KHÔNG bắt buộc applicationType == "User": LaunchServices có thể
+        // báo kiểu khác cho một số app cài từ App Store/sideload, lọc chặt
+        // kiểu cũ làm mất app thật (vd YouTube) khỏi danh sách.
+        if ([lowerType isEqualToString:@"system"] &&
+            [lowerID hasPrefix:@"com.apple."]) {
             continue;
         }
-        if ([self callBool:proxy selector:NSSelectorFromString(@"isHidden")]) {
+        // App ẩn chỉ bỏ khi không phải app người dùng.
+        if ([self callBool:proxy selector:NSSelectorFromString(@"isHidden")] &&
+            ![lowerType isEqualToString:@"user"]) {
             continue;
         }
-        NSString *name = [self callObject:proxy
-                                 selector:NSSelectorFromString(@"localizedName")];
-        if (![name isKindOfClass:[NSString class]] || name.length == 0) {
+        NSString *name = nil;
+        for (NSString *getter in @[@"localizedName", @"shortName",
+                                   @"itemName", @"bundleName"]) {
             name = [self callObject:proxy
-                           selector:NSSelectorFromString(@"itemName")];
+                           selector:NSSelectorFromString(getter)];
+            if ([name isKindOfClass:[NSString class]] && name.length > 0) {
+                break;
+            }
+            name = nil;
         }
-        if (![name isKindOfClass:[NSString class]] || name.length == 0) {
-            name = bundleID;
-        }
-        [seen addObject:lowerID];
-        XPAppInfo *info = [[XPAppInfo alloc] init];
-        info.name = name;
-        info.bundleID = lowerID;
-        [apps addObject:info];
+        [self addAppWithName:name bundleID:lowerID into:apps];
       } @catch (NSException *exception) {
         continue;
       }
     }
+}
+
+- (void)collectFromAppBundleAtPath:(NSString *)appPath
+                              into:(NSMutableDictionary<NSString *, XPAppInfo *> *)apps {
+    @try {
+        NSString *plistPath = [appPath stringByAppendingPathComponent:@"Info.plist"];
+        NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:plistPath];
+        if (![info isKindOfClass:[NSDictionary class]]) {
+            return;
+        }
+        NSString *bundleID = info[@"CFBundleIdentifier"];
+        if (![bundleID isKindOfClass:[NSString class]] ||
+            [bundleID.lowercaseString hasPrefix:@"com.apple."]) {
+            return;
+        }
+        NSString *name = info[@"CFBundleDisplayName"];
+        if (![name isKindOfClass:[NSString class]] || name.length == 0) {
+            name = info[@"CFBundleName"];
+        }
+        [self addAppWithName:name bundleID:bundleID into:apps];
+    } @catch (NSException *exception) {
+    }
+}
+
+// Nguồn dự phòng: quét thẳng thư mục chứa app. Settings có thể bị sandbox
+// chặn đọc một số đường dẫn — lỗi thì bỏ qua, không crash.
+- (void)collectFromFilesystemInto:(NSMutableDictionary<NSString *, XPAppInfo *> *)apps {
+    NSFileManager *fm = NSFileManager.defaultManager;
+    // App cài từ App Store/sideload: mỗi container chứa một thư mục .app.
+    NSString *containers = @"/var/containers/Bundle/Application";
+    for (NSString *entry in [fm contentsOfDirectoryAtPath:containers error:NULL] ?: @[]) {
+        NSString *dir = [containers stringByAppendingPathComponent:entry];
+        for (NSString *sub in [fm contentsOfDirectoryAtPath:dir error:NULL] ?: @[]) {
+            if ([sub.pathExtension.lowercaseString isEqualToString:@"app"]) {
+                [self collectFromAppBundleAtPath:
+                    [dir stringByAppendingPathComponent:sub] into:apps];
+            }
+        }
+    }
+    // App jailbreak rootless + app hệ thống không phải của Apple.
+    for (NSString *base in @[@"/var/jb/Applications", @"/Applications"]) {
+        for (NSString *entry in [fm contentsOfDirectoryAtPath:base error:NULL] ?: @[]) {
+            if ([entry.pathExtension.lowercaseString isEqualToString:@"app"]) {
+                [self collectFromAppBundleAtPath:
+                    [base stringByAppendingPathComponent:entry] into:apps];
+            }
+        }
+    }
+}
+
+- (NSArray<XPAppInfo *> *)loadInstalledUserAppsUnsafe {
+    NSMutableDictionary<NSString *, XPAppInfo *> *byID = [NSMutableDictionary dictionary];
+
+    Class workspaceClass = NSClassFromString(@"LSApplicationWorkspace");
+    if (!workspaceClass) {
+        dlopen("/System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices",
+               RTLD_LAZY);
+        workspaceClass = NSClassFromString(@"LSApplicationWorkspace");
+    }
+    id workspace = [self callObject:workspaceClass
+                           selector:NSSelectorFromString(@"defaultWorkspace")];
+    for (NSString *getter in @[@"allApplications", @"allInstalledApplications"]) {
+        @try {
+            [self collectFromProxies:[self callObject:workspace
+                                             selector:NSSelectorFromString(getter)]
+                                into:byID];
+        } @catch (NSException *exception) {
+        }
+    }
+
+    @try {
+        [self collectFromFilesystemInto:byID];
+    } @catch (NSException *exception) {
+    }
+
+    // Luôn hiện app đang được chọn (kể cả khi không liệt kê được trên máy)
+    // để người dùng thấy và tắt được.
+    NSDictionary<NSString *, NSString *> *knownNames = @{
+        @"com.google.ios.youtube": @"YouTube",
+        @"com.zhiliaoapp.musically": @"TikTok",
+    };
+    for (NSString *bundleID in self.selectedIDs ?: @[]) {
+        [self addAppWithName:knownNames[bundleID] bundleID:bundleID into:byID];
+    }
+
+    NSMutableArray<XPAppInfo *> *apps = [byID.allValues mutableCopy];
     [apps sortUsingComparator:^NSComparisonResult(XPAppInfo *a, XPAppInfo *b) {
         return [a.name localizedStandardCompare:b.name];
     }];
