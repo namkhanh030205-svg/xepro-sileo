@@ -1528,9 +1528,15 @@ static NSArray<NSDictionary *> *XPAllInstalledApps(void) {
     return apps;
 }
 
-@interface XPAppsController : UITableViewController <UISearchResultsUpdating>
+@interface XPReorderController : UITableViewController
+@property (nonatomic, weak) id parentApps;
+@property (nonatomic, strong) NSMutableArray<NSDictionary *> *items;
+@end
+@interface XPAppsController : UITableViewController <UISearchResultsUpdating, UIImagePickerControllerDelegate, UINavigationControllerDelegate>
 @property (nonatomic, strong) NSArray<NSDictionary *> *allApps;
 @property (nonatomic, copy) NSString *query;
+- (NSArray<NSDictionary *> *)selectedApps;
+- (NSInteger)sizeForBundleID:(NSString *)bundleID;
 @end
 @implementation XPAppsController
 - (void)viewDidLoad {
@@ -1565,8 +1571,51 @@ static NSArray<NSDictionary *> *XPAllInstalledApps(void) {
 }
 - (NSArray<NSString *> *)selectedIDs {
     [XPPreferences.sharedPreferences reload];
-    return [XPPreferences.sharedPreferences.bridgedBundleIDs.allObjects
-        sortedArrayUsingSelector:@selector(compare:)];
+    // Giữ đúng thứ tự người dùng đã sắp xếp trong pref (chuỗi cách nhau dấu phẩy).
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSString *part in [XPString(@"bridgedBundleIDs", @"") componentsSeparatedByString:@","]) {
+        NSString *bid = [part stringByTrimmingCharactersInSet:
+            NSCharacterSet.whitespaceCharacterSet].lowercaseString;
+        if (bid.length && ![out containsObject:bid]) [out addObject:bid];
+    }
+    for (NSString *bid in XPPreferences.sharedPreferences.bridgedBundleIDs)
+        if (![out containsObject:bid.lowercaseString]) [out addObject:bid.lowercaseString];
+    return out;
+}
+- (NSInteger)sizeForBundleID:(NSString *)bundleID {
+    NSInteger size = 100;
+    for (NSString *part in [XPString(@"appSizes", @"") componentsSeparatedByString:@","]) {
+        NSArray *kv = [part componentsSeparatedByString:@":"];
+        if (kv.count == 2 && [((NSString *)kv[0]).lowercaseString
+                isEqualToString:bundleID.lowercaseString])
+            size = [kv[1] integerValue];
+    }
+    return size == 60 || size == 80 ? size : 100;
+}
+- (void)setSize:(NSInteger)size forBundleID:(NSString *)bundleID {
+    NSMutableDictionary *sizes = [NSMutableDictionary dictionary];
+    for (NSString *part in [XPString(@"appSizes", @"") componentsSeparatedByString:@","]) {
+        NSArray *kv = [part componentsSeparatedByString:@":"];
+        if (kv.count == 2) sizes[((NSString *)kv[0]).lowercaseString] = kv[1];
+    }
+    sizes[bundleID.lowercaseString] = [NSString stringWithFormat:@"%ld", (long)size];
+    NSMutableArray *parts = [NSMutableArray array];
+    for (NSString *k in sizes)
+        [parts addObject:[NSString stringWithFormat:@"%@:%@", k, sizes[k]]];
+    XPSetPref(@"appSizes", [parts componentsJoinedByString:@","]);
+}
+- (NSArray<NSDictionary *> *)pseudoApps {
+    NSArray *all = @[
+        @{@"name": @"Lên Xe", @"sub": @"Âm chào khách", @"row": @1},
+        @{@"name": @"Xuống Xe", @"sub": @"Âm chào khách", @"row": @2},
+        @{@"name": @"Mã QR", @"sub": XPData(@"qrImageData").length
+            ? @"Mã QR nhận tiền · đã chọn ảnh" : @"Mã QR nhận tiền · chưa chọn ảnh",
+          @"row": @0}];
+    if (!self.query.length) return all;
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSDictionary *d in all)
+        if ([d[@"name"] localizedCaseInsensitiveContainsString:self.query]) [out addObject:d];
+    return out;
 }
 - (NSArray<NSDictionary *> *)filtered:(NSArray<NSDictionary *> *)apps {
     if (!self.query.length) return apps;
@@ -1594,64 +1643,107 @@ static NSArray<NSDictionary *> *XPAllInstalledApps(void) {
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 3; }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
-    if (s == 0) return 3;
-    if (s == 1) return MAX((NSInteger)self.selectedApps.count, 1);
+    if (s == 0) return (NSInteger)self.pseudoApps.count + (NSInteger)self.selectedApps.count;
+    if (s == 1) return self.query.length ? 0 : 2;
     return MAX((NSInteger)self.addApps.count, 1);
 }
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
-    return @[@"Đang có trên xe", @"Ứng dụng đã chọn", @"Thêm ứng dụng"][(NSUInteger)s];
+    if (s == 1 && self.query.length) return nil;
+    return @[@"Đang có trên xe", @"", @"Thêm ứng dụng"][(NSUInteger)s];
+}
+- (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
+    if (s == 0) return @"Chạm vào ứng dụng để chỉnh to nhỏ. Với Lên Xe và Xuống Xe là để chọn âm chào, với Mã QR là để chọn ảnh.";
+    if (s == 1 && !self.query.length)
+        return @"Trong Cài đặt CarPlay, chọn xe của bạn rồi chạm Tùy chỉnh.";
+    return nil;
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)ip {
     UITableViewCell *c = [[UITableViewCell alloc]
         initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
     [XPPreferences.sharedPreferences reload];
-    XPPreferences *p = XPPreferences.sharedPreferences;
-    if (ip.section == 0) {
-        c.textLabel.text = @[@"Mã QR", @"Lên Xe", @"Xuống Xe"][(NSUInteger)ip.row];
-        c.detailTextLabel.text = @[@"QR nhận tiền — bật/tắt nhanh",
-            @"Âm chào khách lên xe — chạm để chọn tệp",
-            @"Âm chào khách xuống xe — chạm để chọn tệp"][(NSUInteger)ip.row];
-        c.imageView.image = XPPseudoIcon(ip.row);
+    if (ip.section == 0 && ip.row < (NSInteger)self.pseudoApps.count) {
+        NSDictionary *d = self.pseudoApps[(NSUInteger)ip.row];
+        NSInteger row = [d[@"row"] integerValue];
+        c.textLabel.text = d[@"name"];
+        c.detailTextLabel.text = d[@"sub"];
+        c.imageView.image = XPPseudoIcon(row);
         c.imageView.layer.cornerRadius = 9;
         c.imageView.clipsToBounds = YES;
-        UISwitch *sw = [[UISwitch alloc] init];
-        sw.on = ip.row == 0 ? p.qrEnabled : p.greetingEnabled;
-        sw.tag = ip.row;
-        [sw addTarget:self action:@selector(pseudoChanged:)
-            forControlEvents:UIControlEventValueChanged];
-        c.accessoryView = sw;
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
         return c;
     }
-    NSArray *apps = ip.section == 1 ? self.selectedApps : self.addApps;
-    if (!apps.count) {
-        c.textLabel.text = ip.section == 1 ? @"Chưa chọn ứng dụng nào"
-            : (self.allApps ? @"Không còn ứng dụng để thêm" : @"Đang tải danh sách app…");
+    if (ip.section == 1) {
+        if (ip.row == 0) {
+            c.textLabel.text = @"Đổi thứ tự ứng dụng";
+            c.imageView.image = XPPseudoIcon(1);
+            // Icon xám mũi tên lên/xuống như app mẫu.
+            CGFloat size = 40, scale = UIScreen.mainScreen.scale;
+            UIGraphicsBeginImageContextWithOptions(CGSizeMake(size, size), NO, scale);
+            [UIColor.systemGrayColor setFill];
+            [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0,0,size,size) cornerRadius:9] fill];
+            UIImage *sym = [[UIImage systemImageNamed:@"arrow.up.arrow.down"
+                withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:18
+                    weight:UIImageSymbolWeightSemibold]]
+                imageWithTintColor:UIColor.whiteColor renderingMode:UIImageRenderingModeAlwaysOriginal];
+            [sym drawInRect:CGRectMake(9, 9, 22, 22)];
+            c.imageView.image = UIGraphicsGetImageFromCurrentImageContext();
+            UIGraphicsEndImageContext();
+        } else {
+            c.textLabel.text = @"Cài đặt CarPlay của iPhone";
+            c.detailTextLabel.text = @"Thêm, bớt, sắp xếp app trên xe";
+            CGFloat size = 40, scale = UIScreen.mainScreen.scale;
+            UIGraphicsBeginImageContextWithOptions(CGSizeMake(size, size), NO, scale);
+            [UIColor.systemGreenColor setFill];
+            [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0,0,size,size) cornerRadius:9] fill];
+            UIImage *sym = [[UIImage systemImageNamed:@"car.fill"
+                withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:18
+                    weight:UIImageSymbolWeightSemibold]]
+                imageWithTintColor:UIColor.whiteColor renderingMode:UIImageRenderingModeAlwaysOriginal];
+            [sym drawInRect:CGRectMake(8, 11, 24, 18)];
+            c.imageView.image = UIGraphicsGetImageFromCurrentImageContext();
+            UIGraphicsEndImageContext();
+        }
+        c.imageView.layer.cornerRadius = 9;
+        c.imageView.clipsToBounds = YES;
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        return c;
+    }
+    BOOL selectedSection = ip.section == 0;
+    NSArray *apps = selectedSection ? self.selectedApps : self.addApps;
+    NSInteger appRow = selectedSection
+        ? ip.row - (NSInteger)self.pseudoApps.count : ip.row;
+    if (!apps.count || appRow < 0 || appRow >= (NSInteger)apps.count) {
+        c.textLabel.text = self.allApps ? @"Không còn ứng dụng để thêm"
+            : @"Đang tải danh sách app…";
         c.selectionStyle = UITableViewCellSelectionStyleNone;
         return c;
     }
-    NSDictionary *app = apps[(NSUInteger)ip.row];
+    NSDictionary *app = apps[(NSUInteger)appRow];
     c.textLabel.text = app[@"name"];
-    c.detailTextLabel.text = app[@"id"];
+    c.detailTextLabel.text = selectedSection
+        ? [NSString stringWithFormat:@"Cỡ %ld%%", (long)[self sizeForBundleID:app[@"id"]]]
+        : app[@"id"];
     c.detailTextLabel.textColor = UIColor.secondaryLabelColor;
     c.imageView.image = XPAppIcon(app[@"id"], app[@"name"]);
     c.imageView.layer.cornerRadius = 9;
     c.imageView.clipsToBounds = YES;
     UISwitch *sw = [[UISwitch alloc] init];
-    sw.on = ip.section == 1;
+    sw.on = selectedSection;
     sw.accessibilityIdentifier = app[@"id"];
     [sw addTarget:self action:@selector(appSwitchChanged:)
         forControlEvents:UIControlEventValueChanged];
-    c.accessoryView = sw;
-    c.selectionStyle = UITableViewCellSelectionStyleNone;
+    c.accessoryView = selectedSection ? nil : (UIView *)sw;
+    c.accessoryType = selectedSection
+        ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
+    c.selectionStyle = UITableViewCellSelectionStyleDefault;
     return c;
 }
 - (void)appSwitchChanged:(UISwitch *)sw {
-    NSMutableSet *ids = [NSMutableSet setWithArray:self.selectedIDs];
-    NSString *bid = sw.accessibilityIdentifier;
-    if (sw.isOn) [ids addObject:bid];
-    else [ids removeObject:bid.lowercaseString];
-    XPSetPref(@"bridgedBundleIDs",
-        [ids.allObjects componentsJoinedByString:@","]);
+    NSMutableArray *ids = [self.selectedIDs mutableCopy];
+    NSString *bid = sw.accessibilityIdentifier.lowercaseString;
+    if (sw.isOn) { if (![ids containsObject:bid]) [ids addObject:bid]; }
+    else [ids removeObject:bid];
+    XPSetPref(@"bridgedBundleIDs", [ids componentsJoinedByString:@","]);
     [self.tableView reloadData];
 }
 - (void)pseudoChanged:(UISwitch *)sw {
@@ -1660,8 +1752,146 @@ static NSArray<NSDictionary *> *XPAllInstalledApps(void) {
 }
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)ip {
     [t deselectRowAtIndexPath:ip animated:YES];
-    if (ip.section == 0 && ip.row == 1) XPPushPage(self, @"lenXe", @"Âm thanh Lên Xe");
-    else if (ip.section == 0 && ip.row == 2) XPPushPage(self, @"xuongXe", @"Âm thanh Xuống Xe");
+    if (ip.section == 0 && ip.row < (NSInteger)self.pseudoApps.count) {
+        NSInteger row = [self.pseudoApps[(NSUInteger)ip.row][@"row"] integerValue];
+        if (row == 1) XPPushPage(self, @"lenXe", @"Âm chào Lên Xe");
+        else if (row == 2) XPPushPage(self, @"xuongXe", @"Âm chào Xuống Xe");
+        else {
+            UIImagePickerController *picker = [[UIImagePickerController alloc] init];
+            picker.sourceType = UIImagePickerControllerSourceTypePhotoLibrary;
+            picker.delegate = self;
+            [self presentViewController:picker animated:YES completion:nil];
+        }
+        return;
+    }
+    if (ip.section == 0) {
+        NSInteger appRow = ip.row - (NSInteger)self.pseudoApps.count;
+        if (appRow < 0 || appRow >= (NSInteger)self.selectedApps.count) return;
+        NSDictionary *app = self.selectedApps[(NSUInteger)appRow];
+        UIAlertController *a = [UIAlertController
+            alertControllerWithTitle:app[@"name"]
+            message:@"Chỉnh cỡ ứng dụng trên màn xe"
+            preferredStyle:UIAlertControllerStyleActionSheet];
+        for (NSNumber *n in @[@60, @80, @100]) {
+            [a addAction:[UIAlertAction
+                actionWithTitle:[NSString stringWithFormat:@"Cỡ %@%%", n]
+                style:UIAlertActionStyleDefault handler:^(UIAlertAction *act) {
+                    [self setSize:n.integerValue forBundleID:app[@"id"]];
+                    [self.tableView reloadData];
+                }]];
+        }
+        [a addAction:[UIAlertAction actionWithTitle:@"Bỏ khỏi xe"
+            style:UIAlertActionStyleDestructive handler:^(UIAlertAction *act) {
+                NSMutableArray *ids = [self.selectedIDs mutableCopy];
+                [ids removeObject:[app[@"id"] lowercaseString]];
+                XPSetPref(@"bridgedBundleIDs", [ids componentsJoinedByString:@","]);
+                [self.tableView reloadData];
+            }]];
+        [a addAction:[UIAlertAction actionWithTitle:@"Hủy"
+            style:UIAlertActionStyleCancel handler:nil]];
+        a.popoverPresentationController.sourceView = [t cellForRowAtIndexPath:ip];
+        a.popoverPresentationController.sourceRect =
+            [t cellForRowAtIndexPath:ip].bounds;
+        [self presentViewController:a animated:YES completion:nil];
+        return;
+    }
+    if (ip.section == 1 && ip.row == 0) {
+        XPReorderController *vc = [[XPReorderController alloc] init];
+        vc.parentApps = self;
+        [self.navigationController pushViewController:vc animated:YES];
+    } else if (ip.section == 1 && ip.row == 1) {
+        NSArray *urls = @[@"App-Prefs:root=General&path=CARPLAY",
+                          @"prefs:root=General&path=CARPLAY",
+                          @"App-Prefs:root=General",
+                          UIApplicationOpenSettingsURLString];
+        __block BOOL opened = NO;
+        for (NSString *u in urls) {
+            NSURL *url = [NSURL URLWithString:u];
+            if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
+                [[UIApplication sharedApplication] openURL:url options:@{}
+                    completionHandler:^(BOOL ok) { opened = ok; }];
+                opened = YES;
+                break;
+            }
+        }
+        if (!opened)
+            XPShowText(self, @"Cài đặt CarPlay của iPhone",
+                @"Mở Cài đặt → Cài đặt chung → CarPlay, chọn xe của bạn rồi chạm Tùy chỉnh để thêm, bớt, sắp xếp app trên xe.");
+    }
+}
+- (void)imagePickerController:(UIImagePickerController *)picker
+    didFinishPickingMediaWithInfo:(NSDictionary<UIImagePickerControllerInfoKey, id> *)info {
+    UIImage *image = info[UIImagePickerControllerOriginalImage];
+    [picker dismissViewControllerAnimated:YES completion:^{
+        if (image) {
+            NSData *data = UIImageJPEGRepresentation(image, 0.85);
+            if (data.length) {
+                XPSetPref(@"qrImageData", data);
+                XPSetPref(@"qrEnabled", @YES);
+            }
+        }
+        [self.tableView reloadData];
+    }];
+}
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
+    [picker dismissViewControllerAnimated:YES completion:nil];
+}
+@end
+
+// ---------- Đổi thứ tự ứng dụng ----------
+@implementation XPReorderController
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = @"Đổi thứ tự ứng dụng";
+    self.tableView = [[UITableView alloc] initWithFrame:self.view.bounds
+                                                  style:UITableViewStyleInsetGrouped];
+    self.tableView.dataSource = self;
+    self.tableView.delegate = self;
+    self.items = [[self.parentApps selectedApps] mutableCopy];
+    self.navigationItem.rightBarButtonItem = self.editButtonItem;
+    [self setEditing:YES animated:NO];
+}
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
+    return MAX((NSInteger)self.items.count, 1);
+}
+- (NSString *)tableView:(UITableView *)t titleForFooterInSection:(NSInteger)s {
+    return @"Kéo biểu tượng ba gạch để đổi thứ tự. Thứ tự mới lưu ngay, respring rồi cắm lại CarPlay.";
+}
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)ip {
+    UITableViewCell *c = [[UITableViewCell alloc]
+        initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
+    if (!self.items.count) {
+        c.textLabel.text = @"Chưa chọn ứng dụng nào";
+        return c;
+    }
+    NSDictionary *app = self.items[(NSUInteger)ip.row];
+    c.textLabel.text = app[@"name"];
+    c.detailTextLabel.text = [NSString stringWithFormat:@"Cỡ %ld%%",
+        (long)[self.parentApps sizeForBundleID:app[@"id"]]];
+    c.imageView.image = XPAppIcon(app[@"id"], app[@"name"]);
+    c.imageView.layer.cornerRadius = 9;
+    c.imageView.clipsToBounds = YES;
+    c.showsReorderControl = YES;
+    return c;
+}
+- (BOOL)tableView:(UITableView *)t canMoveRowAtIndexPath:(NSIndexPath *)ip {
+    return self.items.count > 1;
+}
+- (void)tableView:(UITableView *)t moveRowAtIndexPath:(NSIndexPath *)from
+      toIndexPath:(NSIndexPath *)to {
+    NSDictionary *app = self.items[(NSUInteger)from.row];
+    [self.items removeObjectAtIndex:(NSUInteger)from.row];
+    [self.items insertObject:app atIndex:(NSUInteger)to.row];
+    NSMutableArray *ids = [NSMutableArray array];
+    for (NSDictionary *a in self.items) [ids addObject:[a[@"id"] lowercaseString]];
+    XPSetPref(@"bridgedBundleIDs", [ids componentsJoinedByString:@","]);
+}
+- (UITableViewCellEditingStyle)tableView:(UITableView *)t
+    editingStyleForRowAtIndexPath:(NSIndexPath *)ip {
+    return UITableViewCellEditingStyleNone;
+}
+- (BOOL)tableView:(UITableView *)t shouldIndentWhileEditingRowAtIndexPath:(NSIndexPath *)ip {
+    return NO;
 }
 @end
 
