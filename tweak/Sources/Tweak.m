@@ -1,0 +1,25 @@
+#import <Foundation/Foundation.h>
+#import "XPOverlayController.h"
+#import "XPAppBridge.h"
+
+// Plain constructor instead of Logos hooks. Two host processes:
+// - SpringBoard: App Bridge eligibility hooks only.
+// - CarPlayApp: speed-bubble overlay plus the same eligibility hooks
+//   (the launcher list is built there on some iOS versions).
+__attribute__((constructor))
+static void XeProInit(void) {
+    @autoreleasepool {
+        NSString *bundleID = NSBundle.mainBundle.bundleIdentifier;
+        BOOL isCarPlay = [bundleID isEqualToString:@"com.apple.CarPlayApp"];
+        BOOL isSpringBoard = [bundleID isEqualToString:@"com.apple.springboard"];
+        if (!isCarPlay && !isSpringBoard) {
+            return;
+        }
+        [XPAppBridge install];
+        if (isCarPlay) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [XPOverlayController.sharedController start];
+            });
+        }
+    }
+}

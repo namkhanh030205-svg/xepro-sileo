@@ -1,0 +1,9 @@
+Package: com.xepro.carplay
+Name: XePro
+Version: 0.2.0
+Architecture: iphoneos-arm
+Description: App Bridge đưa app thường lên CarPlay + bong bóng tốc độ GPS kéo thả, cho iOS 15-18, kèm trang cài đặt trong Settings.
+Maintainer: XePro
+Author: XePro
+Section: Tweaks
+Depends: mobilesubstrate | ellekit, preferenceloader, firmware (>= 15.0), firmware (<< 19.0)

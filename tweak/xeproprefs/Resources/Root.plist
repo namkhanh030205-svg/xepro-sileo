@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>XePro</string>
+			<key>footerText</key>
+			<string>Bản thử nghiệm 0.2.0. Bong bóng áp dụng ngay; App Bridge cần respring (hoặc ngắt/kết nối lại CarPlay) sau khi đổi danh sách app.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Bật XePro</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>enabled</string>
+			<key>default</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Bong bóng tốc độ</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Hiển thị bong bóng</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>speedBubbleEnabled</string>
+			<key>default</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>label</key>
+			<string>Kích thước</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>bubbleSize</string>
+			<key>default</key>
+			<real>84</real>
+			<key>min</key>
+			<real>56</real>
+			<key>max</key>
+			<real>140</real>
+			<key>showValue</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>label</key>
+			<string>Giới hạn tốc độ (km/h)</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>speedLimit</string>
+			<key>default</key>
+			<real>60</real>
+			<key>min</key>
+			<real>0</real>
+			<key>max</key>
+			<real>120</real>
+			<key>showValue</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Viền đỏ khi quá tốc độ</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>warnOverspeed</string>
+			<key>default</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>Đặt lại vị trí bong bóng</string>
+			<key>action</key>
+			<string>resetBubblePosition</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>App Bridge — đưa app lên CarPlay</string>
+			<key>footerText</key>
+			<string>App trong danh sách sẽ hiện trên màn hình xe như app CarPlay. Đổi danh sách xong hãy respring rồi cắm lại CarPlay. Chỉ dùng khi xe dừng hoặc cho hành khách.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Bật App Bridge</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>appBridgeEnabled</string>
+			<key>default</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Hiện mọi app (trừ app Apple)</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>bridgeAllUserApps</string>
+			<key>default</key>
+			<false/>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>label</key>
+			<string>Bundle ID app muốn hiện</string>
+			<key>defaults</key>
+			<string>com.xepro.carplay</string>
+			<key>key</key>
+			<string>bridgedBundleIDs</string>
+			<key>default</key>
+			<string>com.google.ios.youtube, com.zhiliaoapp.musically</string>
+			<key>PostNotification</key>
+			<string>com.xepro.carplay/ReloadPrefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Sắp có</string>
+			<key>footerText</key>
+			<string>Chia màn hình, bàn phím Telex, giọng nói tiếng Việt và bản quyền sẽ được thêm theo từng giai đoạn sau khi App Bridge chạy ổn trên máy thật.</string>
+		</dict>
+	</array>
+	<key>title</key>
+	<string>XePro</string>
+</dict>
+</plist>
