@@ -217,7 +217,6 @@ static NSString *const XPDefaultBridgedIDs =
         if (![bundleID isKindOfClass:[NSString class]] || bundleID.length == 0) {
             continue;
         }
-        NSString *lowerID = bundleID.lowercaseString;
         NSString *type = [self callObject:proxy
                                  selector:NSSelectorFromString(@"applicationType")];
         NSString *lowerType = [type isKindOfClass:[NSString class]]
