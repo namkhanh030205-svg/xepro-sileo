@@ -2,7 +2,7 @@
 
 Tên làm việc tạm thời. Sản phẩm viết từ đầu, lấy cảm hứng tính năng từ các tweak CarPlay hiện có; không chứa mã nguồn, hình ảnh hay hệ thống key của bên khác.
 
-## Trạng thái: 0.5.0 (App Bridge + hình nền/QR/âm chào thử nghiệm)
+## Trạng thái: 0.5.1 (App Bridge + hình nền/QR/âm chào thử nghiệm)
 
 Đã có:
 - Tweak nạp vào SpringBoard + tiến trình CarPlay (`com.apple.CarPlayApp`), iOS 15-18, Rootless/RootHide.
@@ -80,6 +80,6 @@ layout/                            Mục PreferenceLoader
 
 Không xem video/thao tác phức tạp khi xe đang chạy. Các tính năng giải trí ở giai đoạn sau nên có chế độ chỉ dùng khi xe dừng hoặc dành cho hành khách.
 
-## 0.5.0
+## 0.5.1
 
 Trang chi tiết: giọng nói, chia màn hình (bộ 2/3 ô, nút nổi, kéo thanh chia), bong bóng viên thuốc dọc/ngang + nguồn tốc độ (GPS/Vietmap Live/GOFA/WYN/Navitel/VML V2/AI Maps) + ngưỡng cảnh báo + chạy thử 30 giây, ngôn ngữ Tự động/Việt/English, lưới biểu tượng (ẩn tên, cỡ, cột, hàng, áp dụng ngay), màn chào + file âm thanh, âm chào Lên/Xuống Xe chọn tệp, quyền truy cập mạng, bản quyền dùng thử 7 ngày/key XEP-/quét QR/mua gói 1 năm 100.000đ, vĩnh viễn 300.000đ.

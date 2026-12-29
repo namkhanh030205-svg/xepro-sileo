@@ -1,3 +1,5 @@
 tweak/.theos/
 tweak/packages/
 .DS_Store
+tweak/xeproapp/Resources/AppIcon*.png
+tweak/xeproprefs/Resources/icon*.png
