@@ -343,7 +343,7 @@ static BOOL XPHookClassMethod(Class cls, SEL sel, IMP hook, NSString *kind) {
 
 
 // ---- 0.6.3: tiêm CARApplicationInfo vào danh sách lưới ----
-// Diag 0.6.2: CarPlayApp không bao giờ gọi declaration; danh sách
+// Diag 0.6.4: CarPlayApp không bao giờ gọi declaration; danh sách
 // CARApplicationInfo đến từ nơi khác và thiếu YouTube. Vậy chèn trực tiếp
 // bản clone info thật (đổi bundleID/tên/icon/declaration) vào mọi mảng
 // app-info mà các class CarPlay đích danh trả ra, ở cả SpringBoard lẫn
@@ -513,6 +513,25 @@ static id XPInjectIntoList(id result, NSString *where) {
         return wasSet ? [NSSet setWithArray:out] : out;
     } @catch (__unused NSException *e) { return result; }
 }
+typedef void (*XPVoid1)(id, SEL, id);
+static void XPLoadFromProxyHook(id self, SEL cmd, id proxy) {
+    IMP orig = XPOriginalIMP(self, cmd, @"loadproxy");
+    if (orig) ((XPVoid1)orig)(self, cmd, proxy);
+    @try {
+        NSString *bid = XPBundleIDForObject(self) ?: XPBundleIDForObject(proxy);
+        BOOL bridged = bid && XPIsBridgedID(bid);
+        XPDiagLog(@"_loadFromProxy %@ bridged=%d decl=%@", bid ?: @"?",
+                  bridged, [self respondsToSelector:NSSelectorFromString(@"carPlayDeclaration")] ? @"?" : @"-");
+        if (bridged) {
+            for (NSString *iv in @[@"_valid", @"_installed"]) {
+                Ivar v = class_getInstanceVariable(object_getClass(self), iv.UTF8String);
+                if (v) *(BOOL *)((char *)(__bridge void *)self + ivar_getOffset(v)) = YES;
+            }
+            Ivar h = class_getInstanceVariable(object_getClass(self), "_hidden");
+            if (h) *(BOOL *)((char *)(__bridge void *)self + ivar_getOffset(h)) = NO;
+        }
+    } @catch (__unused NSException *e) {}
+}
 static id XPList0Hook(id self, SEL cmd) {
     IMP orig = XPOriginalIMP(self, cmd, @"list0");
     id r = orig ? ((XPObj0)orig)(self, cmd) : nil;
@@ -547,7 +566,7 @@ static void XPAppBridgePrefsChanged(CFNotificationCenterRef c, void *o,
             if (![bid isEqualToString:@"com.apple.springboard"] &&
                 ![bid isEqualToString:@"com.apple.CarPlayApp"]) return;
             XPPreferences *p = XPPreferences.sharedPreferences;
-            XPDiagLog(@"=== App Bridge an toàn 0.6.3 trong %@, enabled=%d bridge=%d apps=%@ ===",
+            XPDiagLog(@"=== App Bridge an toàn 0.6.4 trong %@, enabled=%d bridge=%d apps=%@ ===",
                       bid, p.enabled, p.appBridgeEnabled,
                       [p.bridgedBundleIDs.allObjects componentsJoinedByString:@","]);
             NSUInteger hooked = 0;
@@ -656,72 +675,45 @@ static void XPAppBridgePrefsChanged(CFNotificationCenterRef c, void *o,
                         ((id(*)(id,SEL))objc_msgSend)(dc,rk));
             }
 
-            // 0.6.3: hook đích danh provider danh sách app CarPlay.
-            // Chỉ class tên chứa CarPlay/CAR/SBCarPlay + (Icon|App|History|
-            // Policy|Declaration|List), method trả object, 0-1 tham số,
-            // tên chứa application/icon/apps. Hook chỉ THÊM app đã chọn
-            // còn thiếu vào mảng app-info; mảng khác trả nguyên gốc.
+            // 0.6.4: CHỈ hook đích danh 2 provider thật từ nhật ký máy.
+            // Bản 0.6.3 hook 60 method (iconImageView/constraint...) gây
+            // CarPlayApp restart ~10s. Không quét class nữa.
             {
-                unsigned classCount = 0;
-                Class *all = objc_copyClassList(&classCount);
                 NSUInteger listHooks = 0;
-                for (unsigned ci = 0; ci < classCount; ci++) {
-                    Class cls = all[ci];
-                    NSString *cn = NSStringFromClass(cls);
-                    NSString *lc = cn.lowercaseString;
-                    BOOL carClass = [cn hasPrefix:@"CAR"] ||
-                        [cn hasPrefix:@"CRCarPlay"] ||
-                        [cn hasPrefix:@"SBCarPlay"] ||
-                        [lc containsString:@"carplay"];
-                    if (!carClass) continue;
-                    if ([cn isEqualToString:@"CARApplicationInfo"] ||
-                        [cn isEqualToString:@"CRCarPlayAppDeclaration"]) continue;
-                    if (![lc containsString:@"icon"] &&
-                        ![lc containsString:@"app"] &&
-                        ![lc containsString:@"history"] &&
-                        ![lc containsString:@"policy"] &&
-                        ![lc containsString:@"list"]) continue;
-                    for (int metaPass = 0; metaPass < 2; metaPass++) {
-                        Class target = metaPass ? object_getClass(cls) : cls;
-                        unsigned mc = 0;
-                        Method *ms = class_copyMethodList(target, &mc);
-                        for (unsigned j = 0; j < mc; j++) {
-                            SEL sel = method_getName(ms[j]);
-                            NSString *sn = NSStringFromSelector(sel);
-                            NSString *ls = sn.lowercaseString;
-                            if ([ls hasPrefix:@"set"] ||
-                                [ls containsString:@"declaration"] ||
-                                [ls containsString:@"entitlement"]) continue;
-                            if (![ls containsString:@"application"] &&
-                                ![ls containsString:@"icon"] &&
-                                ![ls containsString:@"apps"]) continue;
-                            char ret[8] = {0};
-                            method_getReturnType(ms[j], ret, sizeof(ret));
-                            if (ret[0] != '@') continue;
-                            unsigned nargs =
-                                method_getNumberOfArguments(ms[j]) - 2;
-                            BOOL ok = NO;
-                            if (nargs == 0)
-                                ok = metaPass
-                                    ? XPHookClassMethod(cls, sel,
-                                          (IMP)XPList0Hook, @"list0")
-                                    : XPHookMethod(cls, sel,
-                                          (IMP)XPList0Hook, @"list0");
-                            else if (nargs == 1)
-                                ok = metaPass
-                                    ? XPHookClassMethod(cls, sel,
-                                          (IMP)XPList1Hook, @"list1")
-                                    : XPHookMethod(cls, sel,
-                                          (IMP)XPList1Hook, @"list1");
-                            if (ok) { listHooks++; hooked++;
-                                XPDiagLog(@"  list-provider %@%@%@",
-                                    metaPass ? @"+" : @"-", cn, sn); }
-                        }
-                        free(ms);
+                Class vdp = NSClassFromString(@"CARIconLayoutVehicleDataProvider");
+                for (NSString *sn in @[@"allApps", @"allApplicationIcons"]) {
+                    if (vdp && XPHookMethod(vdp, NSSelectorFromString(sn),
+                            (IMP)XPList0Hook, @"list0")) {
+                        listHooks++; hooked++;
+                        XPDiagLog(@"  provider đích danh -CARIconLayoutVehicleDataProvider%@", sn);
                     }
                 }
-                free(all);
-                XPDiagLog(@"đã cài %lu hook provider danh sách app",
+                Class hist = NSClassFromString(@"CARAppHistory");
+                for (NSString *sn in @[@"_allInstalledApplicationsInCategory:",
+                                        @"orderedAppsMatchingCategory:",
+                                        @"orderedAppsMatchingDockCategory:"]) {
+                    if (hist && XPHookMethod(hist, NSSelectorFromString(sn),
+                            (IMP)XPList1Hook, @"list1")) {
+                        listHooks++; hooked++;
+                        XPDiagLog(@"  provider đích danh -CARAppHistory%@", sn);
+                    }
+                }
+                if (cai && XPHookMethod(cai, NSSelectorFromString(@"_loadFromProxy:"),
+                        (IMP)XPLoadFromProxyHook, @"loadproxy")) {
+                    listHooks++; hooked++;
+                    XPDiagLog(@"  provider đích danh -CARApplicationInfo_loadFromProxy:");
+                }
+                // Ghi class thật của application library / icon layout để chốt
+                @try {
+                    Class ca = NSClassFromString(@"CARApplication");
+                    SEL sh = NSSelectorFromString(@"sharedApplicationLibrary");
+                    if (ca && [ca respondsToSelector:sh]) {
+                        id lib = ((id(*)(id,SEL))objc_msgSend)(ca, sh);
+                        XPDiagLog(@"sharedApplicationLibrary = %@ (%@)", lib,
+                                  lib ? NSStringFromClass(object_getClass(lib)) : @"nil");
+                    }
+                } @catch (__unused NSException *e) {}
+                XPDiagLog(@"đã cài %lu hook provider đích danh 0.6.4",
                           (unsigned long)listHooks);
             }
             // Introspect CARApplicationInfo đầy đủ (method + ivar) 1 lần
