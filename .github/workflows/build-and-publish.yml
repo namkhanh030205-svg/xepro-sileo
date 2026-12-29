@@ -17,32 +17,36 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install build tools
+      - name: Install build dependencies
         run: |
-          brew install make ldid dpkg
-          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          sudo apt-get update -y
+          sudo apt-get install -y build-essential fakeroot rsync curl perl git xz-utils zstd dpkg-dev bzip2 libtinfo6 libxml2 libstdc++6 python3
 
-      - name: Install Theos + patched SDK
+      - name: Install Theos, Linux toolchain & iOS 16.5 SDK
         run: |
-          git clone --depth=1 --recurse-submodules https://github.com/theos/theos.git "$HOME/theos"
-          git clone --depth=1 -n --filter=tree:0 https://github.com/theos/sdks.git "$HOME/sdks"
-          cd "$HOME/sdks"
-          git sparse-checkout set --no-cone iPhoneOS16.5.sdk
-          git checkout
-          mkdir -p "$HOME/theos/sdks"
-          mv iPhoneOS16.5.sdk "$HOME/theos/sdks/"
-          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          export THEOS="$HOME/theos"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          git clone --recursive https://github.com/theos/theos.git "$THEOS"
+          mkdir -p "$THEOS/toolchain" "$THEOS/sdks"
+          TOOLCHAIN_URL=$(curl -s https://api.github.com/repos/theos/theos/releases/latest | grep -oE 'https://[^"]*linux-x86_64[^"]*\.tar\.xz' | head -n1 || true)
+          if [ -z "$TOOLCHAIN_URL" ]; then
+            TOOLCHAIN_URL="https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz"
+          fi
+          echo "Using toolchain: $TOOLCHAIN_URL"
+          curl -fL "$TOOLCHAIN_URL" | tar -xJf - -C "$THEOS/toolchain"
+          curl -fL "https://github.com/theos/sdks/archive/refs/heads/master.tar.gz" | tar -xzf - -C "$THEOS/sdks" --strip-components=1 --wildcards "*/iPhoneOS16.5.sdk"
+          ls -la "$THEOS/sdks" "$THEOS/toolchain"
 
       - name: Build rootless package
         working-directory: tweak
         run: |
           make clean
-          make package THEOS_PACKAGE_SCHEME=rootless FINALPACKAGE=1
+          THEOS_PACKAGE_SCHEME=rootless make package FINALPACKAGE=1
           ls -lh packages/
           dpkg-deb -I packages/*.deb
           dpkg-deb -c packages/*.deb
