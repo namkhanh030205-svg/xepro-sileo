@@ -4,8 +4,6 @@
 <dict>
 	<key>Filter</key>
 	<dict>
-		<key>Mode</key>
-		<string>Any</string>
 		<key>Bundles</key>
 		<array>
 			<string>com.apple.CarPlayApp</string>
@@ -15,6 +13,12 @@
 		<array>
 			<string>UIApplication</string>
 		</array>
+		<key>Executables</key>
+		<array>
+			<string>carplayd</string>
+		</array>
+		<key>Mode</key>
+		<string>Any</string>
 	</dict>
 </dict>
 </plist>

@@ -2,6 +2,7 @@
 #import "../Sources/XPPreferences.h"
 #import "../Sources/XPVietQR.h"
 #import "../Sources/XPLicense.h"
+#import "../Sources/XPDiag.h"
 #import <Speech/Speech.h>
 #import <AVFoundation/AVFoundation.h>
 #import <CoreImage/CoreImage.h>
@@ -603,6 +604,26 @@ static NSDictionary *XPAttachedRow(id control) {
                 XPBtn(@"Nhập giấy phép thủ công", @"licenseManual",
                       @"Dán key nhận được từ người bán")])];
     }
+    if ([p isEqualToString:@"diag"]) {
+        [XPPreferences.sharedPreferences reload];
+        XPPreferences *pr = XPPreferences.sharedPreferences;
+        NSString *log = XPDiagText();
+        NSString *tail = log.length > 4000
+            ? [log substringFromIndex:log.length - 4000] : log;
+        return @[
+            XPSec(@"Trạng thái", nil, @[
+                XPInfo(pr.rawEnabled ? @"Công tắc tổng: BẬT" : @"Công tắc tổng: TẮT", @""),
+                XPInfo(pr.appBridgeEnabled ? @"Đưa ứng dụng lên xe: BẬT"
+                                           : @"Đưa ứng dụng lên xe: TẮT", @""),
+                XPInfo([@"Bản quyền: " stringByAppendingString:XPLicenseText()], @""),
+                XPInfo(@"Ứng dụng đã chọn",
+                    [pr.bridgedBundleIDs.allObjects componentsJoinedByString:@", "])]),
+            XPSec(@"Nhật ký", @"Respring, cắm lại CarPlay, mở trang này rồi gửi nhật ký cho người hỗ trợ.", @[
+                XPBtn(@"Gửi nhật ký chẩn đoán", @"diagShare", @"Chia sẻ toàn bộ nhật ký"),
+                XPBtn(@"Sao chép nhật ký", @"diagCopy", @""),
+                XPBtn(@"Xóa nhật ký", @"diagClear", @""),
+                XPInfo(@"Nhật ký gần nhất", tail)])];
+    }
     if ([p isEqualToString:@"wallpaper"]) {
         return @[XPSec(@"Hình nền CarPlay",
             @"Chọn ảnh nền chi tiết trong Cài đặt → XePro. Tại đây bật/tắt, chọn màu và độ mờ.",
@@ -934,6 +955,17 @@ static NSDictionary *XPAttachedRow(id control) {
         [self showBuyQR:@"100000" note:@"XEPRO 1NAM" title:@"Bản quyền 1 năm — 100.000đ"];
     } else if ([action isEqualToString:@"buyForever"]) {
         [self showBuyQR:@"300000" note:@"XEPRO VINHVIEN" title:@"Bản quyền vĩnh viễn — 300.000đ"];
+    } else if ([action isEqualToString:@"diagShare"]) {
+        UIActivityViewController *share = [[UIActivityViewController alloc]
+            initWithActivityItems:@[XPDiagText()] applicationActivities:nil];
+        share.popoverPresentationController.sourceView = self.view;
+        [self presentViewController:share animated:YES completion:nil];
+    } else if ([action isEqualToString:@"diagCopy"]) {
+        [UIPasteboard generalPasteboard].string = XPDiagText();
+        [self showText:@"Chẩn đoán" body:@"Đã sao chép nhật ký."];
+    } else if ([action isEqualToString:@"diagClear"]) {
+        XPDiagClear();
+        [self rebuild];
     } else if ([action isEqualToString:@"licenseContact"] ||
                [action isEqualToString:@"deviceCode"]) {
         [XPLicense ensureDeviceCodeWithSeed:[UIDevice currentDevice].identifierForVendor.UUIDString];
@@ -2174,6 +2206,7 @@ static NSMutableArray<NSString *> *XPSelectedIDsMutable(void) {
             @[@"Ngôn ngữ", @"language", @"globe", XPRGB(0,150,150)]]],
         @[@"Sự cố", @[
             @[@"Khởi động lại giao diện", @"respring", @"arrow.clockwise", XPRGB(255,59,48)],
+            @[@"Chẩn đoán App Bridge", @"diag", @"stethoscope", XPRGB(0,150,150)],
             @[@"Gửi nhật ký lỗi", @"log", @"doc.text.fill", XPRGB(142,142,147)]]],
         @[@"Giới thiệu", @[
             @[@"Có gì mới", @"whatsnew", @"sparkles", XPRGB(255,204,0)],
@@ -2211,7 +2244,7 @@ static NSMutableArray<NSString *> *XPSelectedIDsMutable(void) {
     NSString *label = row[0], *dest = row[1];
     NSSet *pages = [NSSet setWithArray:@[@"wallpaper", @"grid", @"split",
         @"bubble", @"greeting", @"lenXe", @"xuongXe", @"voice", @"network",
-        @"license", @"language"]];
+        @"license", @"language", @"diag"]];
     [XPPreferences.sharedPreferences reload];
     XPPreferences *p = XPPreferences.sharedPreferences;
     if ([pages containsObject:dest]) {
@@ -2245,7 +2278,7 @@ static NSMutableArray<NSString *> *XPSelectedIDsMutable(void) {
         [self presentViewController:share animated:YES completion:nil];
     } else if ([dest isEqualToString:@"whatsnew"]) {
         XPShowText(self, label,
-            @"XePro 0.5.8: bỏ bàn phím Telex, giữ con trỏ chuột.\n\nXePro 0.5.0: trang chi tiết giọng nói, chia màn hình, bong bóng tốc độ (nguồn tốc độ, cảnh báo, hình dáng, vị trí, nâng cao), lưới biểu tượng, màn chào & lời chào, âm Lên/Xuống Xe, mạng, ngôn ngữ và bản quyền (dùng thử 7 ngày, key, quét/chọn ảnh QR, mua qua VietQR).");
+            @"XePro 0.5.9: sửa App Bridge đa lớp (entitlement + quét runtime + carplayd), thêm trang Chẩn đoán trong Cài đặt.\n\nXePro 0.5.8: bỏ bàn phím Telex, giữ con trỏ chuột.\n\nXePro 0.5.0: trang chi tiết giọng nói, chia màn hình, bong bóng tốc độ (nguồn tốc độ, cảnh báo, hình dáng, vị trí, nâng cao), lưới biểu tượng, màn chào & lời chào, âm Lên/Xuống Xe, mạng, ngôn ngữ và bản quyền (dùng thử 7 ngày, key, quét/chọn ảnh QR, mua qua VietQR).");
     } else {
         XPShowText(self, label,
             @"XePro — tweak CarPlay viết gốc cho iPhone jailbreak rootless, iOS 15–18. Chỉ dùng khi xe dừng hoặc cho hành khách.");
