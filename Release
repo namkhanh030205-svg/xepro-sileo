@@ -6,14 +6,14 @@ Architectures: iphoneos-arm64
 Components: main
 Description: Nguồn Sileo chính thức của XePro - tweak CarPlay cho iOS 15-18 (rootless).
 MD5Sum:
- 66b798db9057bf19a1ffceb81a7a8930 798 Packages
- 3502a7ea57bd8b4d4eb37a2e3e53af9c 554 Packages.gz
- 69e986016819fecfcf4a655ed050ed97 643 Packages.bz2
+ 7010a99dfc988544b66eaa08875f68f1 798 Packages
+ b16344e33757d96ff40af9bbacbd82cf 556 Packages.gz
+ 33f3f54c98c5f29b7c061e4b3580eb3a 639 Packages.bz2
 SHA1:
- e82370952ea4ddde703a82a109267fe8c05386a7 798 Packages
- 73436d9f5b61c97d269c8fcc338f97fa2f33efb3 554 Packages.gz
- 322b4184a03770411bcd2471f965b678fe39a23c 643 Packages.bz2
+ fdf6f3a505515ca5a026b21a687f702660970205 798 Packages
+ 8d73350053fd004b750cc00755d9dec4c5eb242f 556 Packages.gz
+ bc7ae51cd3c89a328ae5d6067a7fd50083779dda 639 Packages.bz2
 SHA256:
- 4bb9e0ae3402aa5d7e3f9d2abb64a2bfa0d8ad07ce363a003ff44b2e8ff3b967 798 Packages
- bb8f190e1882845e88b5cdcf3deda0f0929a72566d3291bc754ba197ee6c66e1 554 Packages.gz
- a581c0cfb71bec34ffea8973b786367fbd7b7890aeee959ef13b6b8db87e10cd 643 Packages.bz2
+ e8081c6a4c68008174ea1798c45c15a4d821f86371c61be6ebbeb6b190b4a431 798 Packages
+ 2345a9af5e5583b05463624cf3577c8b238a68043a6105f56421d9447d61aef8 556 Packages.gz
+ a733f48bcfcb600d85b31c9c4b99df5bbdde9387a74c149e9d72362d1301de98 639 Packages.bz2
