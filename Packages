@@ -1,14 +1,14 @@
 Package: com.xepro.carplay
-Version: 0.5.4
+Version: 0.5.5
 Architecture: iphoneos-arm64
 Maintainer: XePro
-Installed-Size: 1296
+Installed-Size: 1332
 Depends: mobilesubstrate | ellekit, preferenceloader, firmware (>= 15.0), firmware (<< 19.0)
-Filename: debs/com.xepro.carplay_0.5.4_iphoneos-arm64.deb
-Size: 270134
-MD5sum: bad9543ebc208a79747a05d1c9a3fc08
-SHA1: c4051df4266af5346cb9a6b955e16183457f8565
-SHA256: 89e7f64c74f669b5a80aee6b063af57e4582df1bbdb71032486e1eb7015b746b
+Filename: debs/com.xepro.carplay_0.5.5_iphoneos-arm64.deb
+Size: 286626
+MD5sum: ced66c8961d36437e8e6acd746c4a2ff
+SHA1: b82984d0884d347dcb5e05d49383949af195f104
+SHA256: 166c52e9ed61e26c06ed6eaa562ead6c369b202429e6f425645b67d586af625d
 Section: Tweaks
 Description: App Bridge đưa app thường lên CarPlay + bong bóng tốc độ GPS, hình nền, QR nhận tiền VietQR, âm chào, cho iOS 15-18.
 Author: XePro
