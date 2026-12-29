@@ -226,13 +226,10 @@ static NSString *const XPDefaultBridgedIDs =
         // KHÔNG bắt buộc applicationType == "User": LaunchServices có thể
         // báo kiểu khác cho một số app cài từ App Store/sideload, lọc chặt
         // kiểu cũ làm mất app thật (vd YouTube) khỏi danh sách.
-        if ([lowerType isEqualToString:@"system"] &&
-            [lowerID hasPrefix:@"com.apple."]) {
-            continue;
-        }
-        // App ẩn chỉ bỏ khi không phải app người dùng.
+        // Hiện mọi app đã cài kể cả app hệ thống (Ảnh, Safari, Cài đặt...)
+        // như danh sách tham khảo; chỉ bỏ app hệ thống bị ẩn nội bộ.
         if ([self callBool:proxy selector:NSSelectorFromString(@"isHidden")] &&
-            ![lowerType isEqualToString:@"user"]) {
+            [lowerType isEqualToString:@"system"]) {
             continue;
         }
         NSString *name = nil;
@@ -267,8 +264,7 @@ static NSString *const XPDefaultBridgedIDs =
             return;
         }
         NSString *bundleID = info[@"CFBundleIdentifier"];
-        if (![bundleID isKindOfClass:[NSString class]] ||
-            [bundleID.lowercaseString hasPrefix:@"com.apple."]) {
+        if (![bundleID isKindOfClass:[NSString class]] || bundleID.length == 0) {
             return;
         }
         NSString *name = info[@"CFBundleDisplayName"];

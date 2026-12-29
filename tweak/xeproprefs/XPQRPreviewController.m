@@ -16,7 +16,8 @@
     iv.translatesAutoresizingMaskIntoConstraints = NO;
     iv.contentMode = UIViewContentModeScaleAspectFit;
     iv.backgroundColor = UIColor.whiteColor;
-    if (payload) {
+    if (p.qrImageData) { iv.image = [UIImage imageWithData:p.qrImageData]; }
+    else if (payload) {
         @try {
             CIFilter *f = [CIFilter filterWithName:@"CIQRCodeGenerator"];
             [f setValue:[payload dataUsingEncoding:NSUTF8StringEncoding] forKey:@"inputMessage"];
@@ -30,7 +31,7 @@
     label.translatesAutoresizingMaskIntoConstraints = NO;
     label.numberOfLines = 0;
     label.textAlignment = NSTextAlignmentCenter;
-    label.text = payload
+    label.text = (payload || p.qrImageData)
         ? [NSString stringWithFormat:@"%@\n%@%@\nQuét thử bằng app ngân hàng để kiểm tra trước khi bật hiện trên màn xe.",
            p.qrName, p.qrAccount,
            p.qrAmount.length ? [NSString stringWithFormat:@" • %@ đ", p.qrAmount] : @""]

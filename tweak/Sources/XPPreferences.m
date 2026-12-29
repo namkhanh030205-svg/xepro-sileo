@@ -130,6 +130,7 @@ NSString *const XPPreferencesChangedNotification = @"com.xepro.carplay/ReloadPre
 - (NSString *)qrName{return [self stringForKey:@"qrName" defaultValue:@""];}
 - (NSString *)qrAmount{return [self stringForKey:@"qrAmount" defaultValue:@""];}
 - (NSString *)qrNote{return [self stringForKey:@"qrNote" defaultValue:@""];}
+- (NSData *)qrImageData{id v=_values[@"qrImageData"];return [v isKindOfClass:[NSData class]]?v:nil;}
 - (BOOL)greetingEnabled{return [self boolForKey:@"greetingEnabled" defaultValue:NO];}
 - (NSString *)greetingConnectText{return [self stringForKey:@"greetingConnectText" defaultValue:@"Xin chào, chúc bạn lái xe an toàn"];}
 - (NSString *)greetingDisconnectText{return [self stringForKey:@"greetingDisconnectText" defaultValue:@"Tạm biệt, hẹn gặp lại"];}

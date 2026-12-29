@@ -264,9 +264,9 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
         _qrCard.frame = CGRectMake((bounds.size.width - cardW) / 2,
                                    (bounds.size.height - cardH) / 2, cardW, cardH);
         _qrImageView.frame = CGRectMake(24, 20, cardW - 48, cardW - 48);
-        _qrImageView.image = [self qrImageForPayload:payload size:(cardW - 48) * 3];
+        _qrImageView.image = prefs.qrImageData ? [UIImage imageWithData:prefs.qrImageData] : [self qrImageForPayload:payload size:(cardW - 48) * 3];
         _qrLabel.frame = CGRectMake(12, cardW - 16, cardW - 24, 96);
-        _qrLabel.text = payload
+        _qrLabel.text = (payload || prefs.qrImageData)
             ? [NSString stringWithFormat:@"%@\n%@%@\nChạm để đóng",
                prefs.qrName.length ? prefs.qrName : @"Quét mã để chuyển khoản",
                prefs.qrAccount,

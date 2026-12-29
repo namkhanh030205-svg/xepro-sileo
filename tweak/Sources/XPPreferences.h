@@ -32,6 +32,7 @@ extern NSString *const XPPreferencesChangedNotification;
 @property (nonatomic, readonly) NSString *qrName;
 @property (nonatomic, readonly) NSString *qrAmount;
 @property (nonatomic, readonly) NSString *qrNote;
+@property (nonatomic, readonly, nullable) NSData *qrImageData;
 @property (nonatomic, readonly) BOOL greetingEnabled;
 @property (nonatomic, readonly) NSString *greetingConnectText;
 @property (nonatomic, readonly) NSString *greetingDisconnectText;
