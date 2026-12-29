@@ -6,7 +6,7 @@ include $(THEOS)/makefiles/common.mk
 
 BUNDLE_NAME = XeProPrefs
 
-XeProPrefs_FILES = XPRootListController.m ../Sources/XPPreferences.m
+XeProPrefs_FILES = XPRootListController.m XPAppPickerController.m ../Sources/XPPreferences.m
 XeProPrefs_CFLAGS = -fobjc-arc -Wall -Wextra -Wno-unused-parameter
 XeProPrefs_FRAMEWORKS = UIKit
 XeProPrefs_PRIVATE_FRAMEWORKS = Preferences

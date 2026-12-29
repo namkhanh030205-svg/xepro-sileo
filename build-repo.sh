@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-BASE_URL="https://namkhanh030205-svg.github.io/XePro-Sileo"
+BASE_URL="https://namkhanh030205-svg.github.io/xepro-sileo"
 DEPICTION_URL="$BASE_URL/depictions/xepro.json"
 mkdir -p debs
 

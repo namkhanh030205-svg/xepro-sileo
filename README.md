@@ -9,7 +9,7 @@ bong bóng tốc độ GPS kéo thả.
 Link nguồn:
 
 ```
-https://namkhanh030205-svg.github.io/XePro-Sileo/
+https://namkhanh030205-svg.github.io/xepro-sileo/
 ```
 
 Trong Sileo: **Sources → +** → dán link trên → **Add Source**. Sau đó vào nguồn
