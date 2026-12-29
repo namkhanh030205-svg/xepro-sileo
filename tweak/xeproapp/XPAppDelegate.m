@@ -1800,23 +1800,52 @@ static NSArray<NSDictionary *> *XPAllInstalledApps(void) {
         vc.parentApps = self;
         [self.navigationController pushViewController:vc animated:YES];
     } else if (ip.section == 1 && ip.row == 1) {
-        NSArray *urls = @[@"App-Prefs:root=General&path=CARPLAY",
+        // Nhảy thẳng tới Cài đặt → Cài đặt chung → CarPlay.
+        // URL đúng iOS 15-18: App-prefs:root=General&path=CARPLAY
+        // (scheme trong app là "App-prefs:", ngoài app/Shortcuts là "prefs:").
+        // KHÔNG gác bằng canOpenURL: scheme chưa khai báo trong
+        // LSApplicationQueriesSchemes sẽ trả NO dù openURL vẫn mở được.
+        NSArray *urls = @[@"App-prefs:root=General&path=CARPLAY",
                           @"prefs:root=General&path=CARPLAY",
-                          @"App-Prefs:root=General",
+                          @"App-Prefs:root=General&path=CARPLAY",
+                          @"App-prefs:root=General",
                           UIApplicationOpenSettingsURLString];
-        __block BOOL opened = NO;
-        for (NSString *u in urls) {
-            NSURL *url = [NSURL URLWithString:u];
-            if (url && [[UIApplication sharedApplication] canOpenURL:url]) {
-                [[UIApplication sharedApplication] openURL:url options:@{}
-                    completionHandler:^(BOOL ok) { opened = ok; }];
-                opened = YES;
-                break;
+        __block void (^tryNext)(NSUInteger);
+        void (^attempt)(NSUInteger) = ^(NSUInteger i) {
+            if (i >= urls.count) {
+                XPShowText(self, @"Cài đặt CarPlay của iPhone",
+                    @"Mở Cài đặt → Cài đặt chung → CarPlay, chọn xe của bạn rồi chạm Tùy chỉnh để thêm, bớt, sắp xếp app trên xe.");
+                return;
             }
-        }
-        if (!opened)
-            XPShowText(self, @"Cài đặt CarPlay của iPhone",
-                @"Mở Cài đặt → Cài đặt chung → CarPlay, chọn xe của bạn rồi chạm Tùy chỉnh để thêm, bớt, sắp xếp app trên xe.");
+            NSURL *url = [NSURL URLWithString:urls[i]];
+            if (!url) { tryNext(i + 1); return; }
+            // Ưu tiên LSApplicationWorkspace (app jailbreak, không bị sandbox chặn scheme)
+            Class wsClass = NSClassFromString(@"LSApplicationWorkspace");
+            id ws = [wsClass respondsToSelector:@selector(defaultWorkspace)]
+                ? [wsClass performSelector:@selector(defaultWorkspace)] : nil;
+            SEL sel = NSSelectorFromString(@"openURL:withOptions:");
+            if (ws && [ws respondsToSelector:sel]) {
+                BOOL ok = NO;
+                @try {
+                    NSInvocation *inv = [NSInvocation invocationWithMethodSignature:
+                        [ws methodSignatureForSelector:sel]];
+                    inv.target = ws; inv.selector = sel;
+                    NSDictionary *opts = @{};
+                    [inv setArgument:&url atIndex:2];
+                    [inv setArgument:&opts atIndex:3];
+                    [inv invoke];
+                    [inv getReturnValue:&ok];
+                } @catch (NSException *e) { ok = NO; }
+                if (ok) return;
+            }
+            [[UIApplication sharedApplication] openURL:url options:@{}
+                completionHandler:^(BOOL ok) {
+                    if (!ok) dispatch_async(dispatch_get_main_queue(),
+                                            ^{ tryNext(i + 1); });
+                }];
+        };
+        tryNext = attempt;
+        attempt(0);
     }
 }
 - (void)imagePickerController:(UIImagePickerController *)picker

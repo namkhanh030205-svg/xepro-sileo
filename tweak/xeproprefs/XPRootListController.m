@@ -16,6 +16,26 @@
     return _specifiers;
 }
 
+- (void)openCarPlaySettings {
+    // Đang ở trong app Cài đặt: mở thẳng Cài đặt chung → CarPlay.
+    NSArray *urls = @[@"App-prefs:root=General&path=CARPLAY",
+                      @"prefs:root=General&path=CARPLAY",
+                      @"App-Prefs:root=General&path=CARPLAY"];
+    __block void (^tryNext)(NSUInteger);
+    void (^attempt)(NSUInteger) = ^(NSUInteger i) {
+        if (i >= urls.count) return;
+        NSURL *url = [NSURL URLWithString:urls[i]];
+        if (!url) { tryNext(i + 1); return; }
+        [[UIApplication sharedApplication] openURL:url options:@{}
+            completionHandler:^(BOOL ok) {
+                if (!ok) dispatch_async(dispatch_get_main_queue(),
+                                        ^{ tryNext(i + 1); });
+            }];
+    };
+    tryNext = attempt;
+    attempt(0);
+}
+
 - (void)resetBubblePosition {
     [XPPreferences.sharedPreferences resetBubblePosition];
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),

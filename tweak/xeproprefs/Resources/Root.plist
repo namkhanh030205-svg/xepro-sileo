@@ -8,7 +8,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>Bản thử nghiệm 0.5.2. Bong bóng áp dụng ngay; App Bridge cần respring (hoặc ngắt/kết nối lại CarPlay) sau khi đổi danh sách app.</string>
+			<string>Bản thử nghiệm 0.5.3. Bong bóng áp dụng ngay; App Bridge cần respring (hoặc ngắt/kết nối lại CarPlay) sau khi đổi danh sách app.</string>
 			<key>label</key>
 			<string>XePro</string>
 		</dict>
@@ -367,6 +367,14 @@
 			<string>App trong danh sách sẽ hiện trên màn hình xe như app CarPlay. Đổi danh sách xong hãy respring rồi cắm lại CarPlay. Chỉ dùng khi xe dừng hoặc cho hành khách.</string>
 			<key>label</key>
 			<string>App Bridge — đưa app lên CarPlay</string>
+		</dict>
+		<dict>
+			<key>action</key>
+			<string>openCarPlaySettings</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>label</key>
+			<string>Cài đặt CarPlay của iPhone</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>
