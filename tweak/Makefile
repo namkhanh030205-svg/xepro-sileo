@@ -13,5 +13,5 @@ XePro_FRAMEWORKS = UIKit CoreLocation QuartzCore AVFoundation CoreImage
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 
-SUBPROJECTS += xeproprefs
+SUBPROJECTS += xeproprefs xeproapp
 include $(THEOS_MAKE_PATH)/aggregate.mk

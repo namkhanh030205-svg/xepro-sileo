@@ -42,6 +42,12 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
     AVSpeechSynthesizer *_synth;
     BOOL _wasConnected;
     BOOL _qrDismissed;
+    UIView *_splitPanel;
+    UILabel *_splitLabel;
+    UIView *_telexPanel;
+    UILabel *_telexLabel;
+    NSMutableString *_telexText;
+    UIView *_cursor;
     CLLocationManager *_locationManager;
     NSTimer *_sceneTimer;
     double _lastSpeedKmh;
@@ -119,6 +125,7 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
         AVSpeechUtterance *u = [AVSpeechUtterance speechUtteranceWithString:text];
         u.voice = [AVSpeechSynthesisVoice voiceWithLanguage:@"vi-VN"];
         u.rate = 0.48;
+        u.volume = (float)prefs.greetingVolume;
         [_synth speakUtterance:u];
     } @catch (NSException *e) {}
 }
@@ -185,7 +192,7 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
     BOOL qrOn = prefs.enabled && prefs.qrEnabled && !_qrDismissed &&
                 (prefs.qrShowOnConnect ? _wasConnected : YES);
     UIWindowScene *scene = [self carPlayScene];
-    if ((!bubbleOn && !wallpaperOn && !qrOn) || !scene) {
+    if ((!bubbleOn && !wallpaperOn && !qrOn && !prefs.splitEnabled && !prefs.telexEnabled && !prefs.mouseEnabled) || !scene) {
         _window.hidden = YES;
         return;
     }
@@ -229,6 +236,30 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
             [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(qrCardTapped)]];
         [root addSubview:_qrCard];
         _window.qrCard = _qrCard;
+        _splitPanel = [[UIView alloc] init];
+        _splitPanel.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.82];
+        _splitPanel.layer.cornerRadius = 18;
+        _splitPanel.userInteractionEnabled = NO;
+        _splitLabel = [[UILabel alloc] init];
+        _splitLabel.textColor = UIColor.whiteColor;
+        _splitLabel.numberOfLines = 0;
+        _splitLabel.textAlignment = NSTextAlignmentCenter;
+        _splitLabel.font = [UIFont boldSystemFontOfSize:22];
+        [_splitPanel addSubview:_splitLabel];
+        [root addSubview:_splitPanel];
+        _telexPanel = [[UIView alloc] init];
+        _telexPanel.backgroundColor = [UIColor colorWithWhite:0.1 alpha:0.92];
+        _telexText = [NSMutableString string];
+        _telexLabel = [[UILabel alloc] init];
+        _telexLabel.textColor = UIColor.whiteColor;
+        _telexLabel.font = [UIFont systemFontOfSize:20];
+        [_telexPanel addSubview:_telexLabel];
+        [root addSubview:_telexPanel];
+        _cursor = [[UIView alloc] initWithFrame:CGRectMake(0,0,18,18)];
+        _cursor.backgroundColor = UIColor.systemYellowColor;
+        _cursor.layer.cornerRadius = 9;
+        _cursor.userInteractionEnabled = NO;
+        [root addSubview:_cursor];
     }
     _window.frame = scene.coordinateSpace.bounds;
     _window.rootViewController.view.frame = _window.bounds;
@@ -273,9 +304,56 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
                prefs.qrAmount.length ? [NSString stringWithFormat:@" • %@ đ", prefs.qrAmount] : @""]
             : @"Chưa nhập đủ mã ngân hàng / số tài khoản trong Cài đặt → XePro";
     }
+    // Chia đôi: bảng phụ bên phải (đồng hồ + tốc độ), app chính giữ bên trái.
+    _splitPanel.hidden = !prefs.splitEnabled;
+    if (prefs.splitEnabled) {
+        CGFloat w = bounds.size.width * 0.34;
+        _splitPanel.frame = CGRectMake(bounds.size.width - w - 12, 12, w, bounds.size.height - 24);
+        _splitLabel.frame = _splitPanel.bounds;
+        NSDateFormatter *fmt = [[NSDateFormatter alloc] init];
+        fmt.dateFormat = @"HH:mm\nEEEE dd/MM";
+        fmt.locale = [NSLocale localeWithLocaleIdentifier:@"vi_VN"];
+        _splitLabel.text = [NSString stringWithFormat:@"%@\n\n%.0f km/h",
+            [fmt stringFromDate:[NSDate date]], MAX(_lastSpeedKmh, 0)];
+    }
+    // Telex: bảng gõ chữ ở đáy màn hình (chạm phím trên xe khi xe dừng).
+    _telexPanel.hidden = !prefs.telexEnabled;
+    if (prefs.telexEnabled) {
+        CGFloat h = 64;
+        _telexPanel.frame = CGRectMake(12, bounds.size.height - h - 12, bounds.size.width - 24, h);
+        _telexLabel.frame = CGRectInset(_telexPanel.bounds, 14, 8);
+        _telexLabel.text = _telexText.length ? _telexText
+            : @"Bàn phím Telex: gõ trong app XePro trên iPhone, chữ hiện tại đây";
+    }
+    _cursor.hidden = !prefs.mouseEnabled;
+    if (prefs.mouseEnabled) {
+        CFPreferencesAppSynchronize((__bridge CFStringRef)XPPreferencesDomain);
+        CFPropertyListRef xv = CFPreferencesCopyAppValue(CFSTR("mouseX"), (__bridge CFStringRef)XPPreferencesDomain);
+        CFPropertyListRef yv = CFPreferencesCopyAppValue(CFSTR("mouseY"), (__bridge CFStringRef)XPPreferencesDomain);
+        double mx = xv ? [(__bridge NSNumber *)xv doubleValue] : 0.5;
+        double my = yv ? [(__bridge NSNumber *)yv doubleValue] : 0.5;
+        if (xv) CFRelease(xv); if (yv) CFRelease(yv);
+        _cursor.center = CGPointMake(mx * bounds.size.width, my * bounds.size.height);
+    }
+    // Chữ Telex gửi từ app điều khiển qua prefs.
+    if (prefs.telexEnabled) {
+        CFPropertyListRef tv = CFPreferencesCopyAppValue(CFSTR("telexText"), (__bridge CFStringRef)XPPreferencesDomain);
+        if (tv) {
+            NSString *t = (__bridge NSString *)tv;
+            if ([t isKindOfClass:[NSString class]] && t.length) {
+                [_telexText setString:t];
+                _telexLabel.text = t;
+            }
+            CFRelease(tv);
+        }
+    }
     _window.hidden = NO;
-    [_sceneTimer invalidate];
-    _sceneTimer = nil;
+    if (!prefs.splitEnabled && !prefs.mouseEnabled && !prefs.telexEnabled) {
+        [_sceneTimer invalidate];
+        _sceneTimer = nil;
+    } else if (!_sceneTimer) {
+        [self startSceneTimer];
+    }
     [self updateBubbleText];
 }
 

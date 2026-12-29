@@ -134,6 +134,14 @@ NSString *const XPPreferencesChangedNotification = @"com.xepro.carplay/ReloadPre
 - (BOOL)greetingEnabled{return [self boolForKey:@"greetingEnabled" defaultValue:NO];}
 - (NSString *)greetingConnectText{return [self stringForKey:@"greetingConnectText" defaultValue:@"Xin chào, chúc bạn lái xe an toàn"];}
 - (NSString *)greetingDisconnectText{return [self stringForKey:@"greetingDisconnectText" defaultValue:@"Tạm biệt, hẹn gặp lại"];}
+- (BOOL)gridHideNames{return [self boolForKey:@"gridHideNames" defaultValue:NO];}
+- (NSInteger)gridColumns{return (NSInteger)[self doubleForKey:@"gridColumns" defaultValue:0];}
+- (NSInteger)gridRows{return (NSInteger)[self doubleForKey:@"gridRows" defaultValue:0];}
+- (CGFloat)greetingVolume{double v=[self doubleForKey:@"greetingVolume" defaultValue:1.0];return (CGFloat)MIN(MAX(v,0.0),1.0);}
+- (BOOL)splitEnabled{return [self boolForKey:@"splitEnabled" defaultValue:NO];}
+- (BOOL)telexEnabled{return [self boolForKey:@"telexEnabled" defaultValue:NO];}
+- (BOOL)mouseEnabled{return [self boolForKey:@"mouseEnabled" defaultValue:NO];}
+- (NSString *)licenseKey{return [self stringForKey:@"licenseKey" defaultValue:@""];}
 - (CGPoint)bubbleCenter {
     if (!_values[@"bubbleCenterX"] || !_values[@"bubbleCenterY"]) {
         return CGPointMake(-1, -1);

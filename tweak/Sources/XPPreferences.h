@@ -36,6 +36,14 @@ extern NSString *const XPPreferencesChangedNotification;
 @property (nonatomic, readonly) BOOL greetingEnabled;
 @property (nonatomic, readonly) NSString *greetingConnectText;
 @property (nonatomic, readonly) NSString *greetingDisconnectText;
+@property (nonatomic, readonly) BOOL gridHideNames;
+@property (nonatomic, readonly) NSInteger gridColumns;
+@property (nonatomic, readonly) NSInteger gridRows;
+@property (nonatomic, readonly) CGFloat greetingVolume;
+@property (nonatomic, readonly) BOOL splitEnabled;
+@property (nonatomic, readonly) BOOL telexEnabled;
+@property (nonatomic, readonly) BOOL mouseEnabled;
+@property (nonatomic, readonly) NSString *licenseKey;
 /// Normalized center (0...1). x < 0 means "not set yet".
 @property (nonatomic, readonly) CGPoint bubbleCenter;
 

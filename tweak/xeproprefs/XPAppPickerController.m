@@ -565,8 +565,13 @@ static NSString *const XPDefaultBridgedIDs =
     search.searchBar.placeholder = @"Tìm app";
     self.navigationItem.searchController = search;
     self.definesPresentationContext = YES;
+    self.navigationItem.rightBarButtonItem = self.editButtonItem;
 }
 
+- (void)setEditing:(BOOL)editing animated:(BOOL)animated {
+    [super setEditing:editing animated:animated];
+    [self.tableView setEditing:editing animated:animated];
+}
 - (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
     NSString *query = searchController.searchBar.text.lowercaseString ?: @"";
     if (query.length == 0) {
@@ -586,14 +591,45 @@ static NSString *const XPDefaultBridgedIDs =
 
 #pragma mark - Table
 
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return 2; }
 - (NSInteger)tableView:(UITableView *)tableView
  numberOfRowsInSection:(NSInteger)section {
+    if (section == 0) return 3;
     return MAX((NSInteger)self.visibleApps.count, 1);
+}
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
+    return section == 0 ? @"Đang có trên xe" : @"Thêm ứng dụng";
+}
+- (BOOL)tableView:(UITableView *)tableView canMoveRowAtIndexPath:(NSIndexPath *)indexPath {
+    return indexPath.section == 1 && self.visibleApps.count > 1;
+}
+- (void)tableView:(UITableView *)tableView moveRowAtIndexPath:(NSIndexPath *)from
+      toIndexPath:(NSIndexPath *)to {
+    NSMutableArray *apps = [self.allApps mutableCopy];
+    XPAppInfo *app = self.visibleApps[from.row];
+    [apps removeObject:app];
+    NSUInteger idx = MIN((NSUInteger)to.row, apps.count);
+    [apps insertObject:app atIndex:idx];
+    self.allApps = apps;
+    self.visibleApps = apps;
+    // Lưu thứ tự app đã chọn theo thứ tự mới.
+    NSMutableArray *ordered = [NSMutableArray array];
+    for (XPAppInfo *a in apps) {
+        if ([self.selectedIDs containsObject:a.bundleID.lowercaseString])
+            [ordered addObject:a.bundleID.lowercaseString];
+    }
+    CFPreferencesSetAppValue(CFSTR("bridgedBundleIDs"),
+        (__bridge CFPropertyListRef)[ordered componentsJoinedByString:@", "],
+        (__bridge CFStringRef)XPPreferencesDomain);
+    CFPreferencesAppSynchronize((__bridge CFStringRef)XPPreferencesDomain);
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+        (__bridge CFStringRef)XPPreferencesChangedNotification, NULL, NULL, YES);
 }
 
 - (NSString *)tableView:(UITableView *)tableView
 titleForFooterInSection:(NSInteger)section {
-    return @"Bật app nào thì app đó hiện trên lưới CarPlay. "
+    if (section == 0) return @"Mã QR, Lên Xe, Xuống Xe là mục đặc biệt của XePro trên màn xe.";
+    return @"Bật app nào thì app đó hiện trên lưới CarPlay. Chạm vào app để đổi cỡ 60/80/100%. Bấm Sửa để đổi thứ tự. "
            @"Đổi xong hãy respring rồi cắm lại CarPlay. "
            @"Chỉ dùng khi xe dừng hoặc cho hành khách.";
 }
@@ -603,6 +639,26 @@ titleForFooterInSection:(NSInteger)section {
     XPAppPickerCell *cell =
         [tableView dequeueReusableCellWithIdentifier:XPAppPickerCellID
                                         forIndexPath:indexPath];
+    if (indexPath.section == 0) {
+        NSArray *titles = @[@"Mã QR", @"Lên Xe", @"Xuống Xe"];
+        NSArray *subs = @[@"QR nhận tiền trên màn xe", @"Âm chào khi khách lên xe", @"Âm chào khi khách xuống xe"];
+        cell.nameLabel.text = titles[indexPath.row];
+        cell.detailLabel.text = subs[indexPath.row];
+        cell.iconView.image = [self placeholderIconForApp:({
+            XPAppInfo *tmp = [[XPAppInfo alloc] init];
+            tmp.name = titles[indexPath.row]; tmp;
+        })];
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        UISwitch *toggle = [[UISwitch alloc] init];
+        [XPPreferences.sharedPreferences reload];
+        toggle.on = indexPath.row == 0 ? XPPreferences.sharedPreferences.qrEnabled
+                                        : XPPreferences.sharedPreferences.greetingEnabled;
+        toggle.tag = 1000 + indexPath.row;
+        [toggle addTarget:self action:@selector(pseudoToggleChanged:)
+         forControlEvents:UIControlEventValueChanged];
+        cell.accessoryView = toggle;
+        return cell;
+    }
     if (self.visibleApps.count == 0) {
         cell.nameLabel.text = self.allApps.count == 0
             ? @"Không đọc được danh sách app"
@@ -618,9 +674,10 @@ titleForFooterInSection:(NSInteger)section {
 
     XPAppInfo *app = self.visibleApps[indexPath.row];
     cell.nameLabel.text = app.name;
-    cell.detailLabel.text = app.bundleID;
+    cell.detailLabel.text = [NSString stringWithFormat:@"%@ • Cỡ %ld%%",
+        app.bundleID, (long)[self sizeForBundleID:app.bundleID]];
     [self applyIconForApp:app toCell:cell];
-    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    cell.selectionStyle = UITableViewCellSelectionStyleDefault;
 
     UISwitch *toggle = [[UISwitch alloc] init];
     toggle.on = [self.selectedIDs containsObject:app.bundleID.lowercaseString];
@@ -632,6 +689,66 @@ titleForFooterInSection:(NSInteger)section {
     return cell;
 }
 
+- (NSInteger)sizeForBundleID:(NSString *)bundleID {
+    CFPropertyListRef v = CFPreferencesCopyAppValue(CFSTR("appSizes"),
+        (__bridge CFStringRef)XPPreferencesDomain);
+    NSInteger size = 100;
+    if (v) {
+        NSString *text = (__bridge NSString *)v;
+        if ([text isKindOfClass:[NSString class]]) {
+            for (NSString *part in [text componentsSeparatedByString:@","]) {
+                NSArray *kv = [part componentsSeparatedByString:@":"];
+                if (kv.count == 2 && [((NSString *)kv[0]).lowercaseString isEqualToString:bundleID.lowercaseString])
+                    size = [kv[1] integerValue];
+            }
+        }
+        CFRelease(v);
+    }
+    return size == 60 || size == 80 ? size : 100;
+}
+- (void)setSize:(NSInteger)size forBundleID:(NSString *)bundleID {
+    NSMutableDictionary *sizes = [NSMutableDictionary dictionary];
+    CFPropertyListRef v = CFPreferencesCopyAppValue(CFSTR("appSizes"),
+        (__bridge CFStringRef)XPPreferencesDomain);
+    if (v) {
+        NSString *text = (__bridge NSString *)v;
+        if ([text isKindOfClass:[NSString class]]) {
+            for (NSString *part in [text componentsSeparatedByString:@","]) {
+                NSArray *kv = [part componentsSeparatedByString:@":"];
+                if (kv.count == 2) sizes[((NSString *)kv[0]).lowercaseString] = kv[1];
+            }
+        }
+        CFRelease(v);
+    }
+    sizes[bundleID.lowercaseString] = [NSString stringWithFormat:@"%ld", (long)size];
+    NSMutableArray *parts = [NSMutableArray array];
+    for (NSString *k in sizes) [parts addObject:[NSString stringWithFormat:@"%@:%@", k, sizes[k]]];
+    CFPreferencesSetAppValue(CFSTR("appSizes"),
+        (__bridge CFPropertyListRef)[parts componentsJoinedByString:@","],
+        (__bridge CFStringRef)XPPreferencesDomain);
+    CFPreferencesAppSynchronize((__bridge CFStringRef)XPPreferencesDomain);
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+        (__bridge CFStringRef)XPPreferencesChangedNotification, NULL, NULL, YES);
+}
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (indexPath.section != 1 || indexPath.row >= (NSInteger)self.visibleApps.count) return;
+    XPAppInfo *app = self.visibleApps[indexPath.row];
+    NSInteger cur = [self sizeForBundleID:app.bundleID];
+    NSInteger next = cur == 100 ? 60 : (cur == 60 ? 80 : 100);
+    [self setSize:next forBundleID:app.bundleID];
+    [tableView reloadRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationNone];
+}
+- (void)pseudoToggleChanged:(UISwitch *)toggle {
+    NSString *key = toggle.tag == 1000 ? @"qrEnabled" : @"greetingEnabled";
+    CFPreferencesSetAppValue((__bridge CFStringRef)key,
+        (__bridge CFPropertyListRef)@(toggle.isOn),
+        (__bridge CFStringRef)XPPreferencesDomain);
+    CFPreferencesAppSynchronize((__bridge CFStringRef)XPPreferencesDomain);
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+        (__bridge CFStringRef)XPPreferencesChangedNotification, NULL, NULL, YES);
+    [self.tableView reloadData];
+}
 - (void)toggleChanged:(UISwitch *)toggle {
     if (toggle.tag < 0 || toggle.tag >= (NSInteger)self.visibleApps.count) {
         return;
