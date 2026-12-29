@@ -1174,7 +1174,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>Dùng thử 7 ngày từ lần mở app XePro đầu tiên. Nhập key dạng XEPRO-XXXX-XXXX để kích hoạt.</string>
+			<string>Dùng thử 7 ngày, thêm 3 ngày ân hạn. Dán nguyên key người bán gửi (dạng XEP-XXXX-XXXX-...) rồi Restart SpringBoard. Mã thiết bị xem trong app XePro > Bản quyền.</string>
 			<key>label</key>
 			<string>Bản quyền</string>
 		</dict>

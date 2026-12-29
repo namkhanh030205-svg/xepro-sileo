@@ -1,5 +1,6 @@
 #import "XPRootListController.h"
 #import "../Sources/XPPreferences.h"
+#import "../Sources/XPLicense.h"
 #import <Preferences/PSSpecifier.h>
 #import <UIKit/UIKit.h>
 
@@ -11,7 +12,17 @@
 
 - (NSArray *)specifiers {
     if (!_specifiers) {
-        _specifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
+        NSMutableArray *specs = [[self loadSpecifiersFromPlistName:@"Root" target:self] mutableCopy];
+        // Dòng trạng thái bản quyền ngay trên ô nhập key.
+        PSSpecifier *status = [PSSpecifier preferenceSpecifierNamed:XPLicense.currentInfo.statusText
+            target:self set:nil get:nil detail:nil cell:PSStaticTextCell edit:nil];
+        [status setProperty:XPLicense.deviceCode forKey:@"label"];
+        NSUInteger idx = NSNotFound;
+        for (NSUInteger i = 0; i < specs.count; i++) {
+            if ([[specs[i] propertyForKey:@"key"] isEqualToString:@"licenseKey"]) { idx = i; break; }
+        }
+        if (idx != NSNotFound) [specs insertObject:status atIndex:idx];
+        _specifiers = specs;
     }
     return _specifiers;
 }

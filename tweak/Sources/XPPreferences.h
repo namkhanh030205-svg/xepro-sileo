@@ -9,6 +9,8 @@ extern NSString *const XPPreferencesChangedNotification;
 @interface XPPreferences : NSObject
 
 @property (nonatomic, readonly) BOOL enabled;
+/// Công tắc tổng thô (chưa xét bản quyền) để hiển thị trong app.
+@property (nonatomic, readonly) BOOL rawEnabled;
 @property (nonatomic, readonly) BOOL speedBubbleEnabled;
 @property (nonatomic, readonly) CGFloat bubbleSize;
 @property (nonatomic, readonly) NSInteger speedLimit;

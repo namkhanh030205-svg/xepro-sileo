@@ -1,6 +1,7 @@
 #import "XPAppDelegate.h"
 #import "../Sources/XPPreferences.h"
 #import "../Sources/XPVietQR.h"
+#import "../Sources/XPLicense.h"
 #import <Speech/Speech.h>
 #import <AVFoundation/AVFoundation.h>
 #import <CoreImage/CoreImage.h>
@@ -55,25 +56,13 @@ static UIColor *XPColorFromHex(NSString *hex, UIColor *fallback) {
 }
 // 0 = chưa có/hết hạn, 1 = đang dùng thử, 2 = đã kích hoạt.
 static NSInteger XPLicenseState(void) {
-    NSString *key = XPString(@"licenseKey", @"").uppercaseString;
-    if (([key hasPrefix:@"XEP-"] && key.length >= 15) ||
-        ([key hasPrefix:@"XEPRO-"] && key.length >= 11)) return 2;
-    double start = XPDouble(@"trialStart", 0);
-    if (start > 0 && [NSDate date].timeIntervalSince1970 - start < 7 * 24 * 3600) return 1;
+    XPLicenseStatus st = XPLicense.currentInfo.status;
+    if (st == XPLicenseStatusActive) return 2;
+    if (st == XPLicenseStatusTrial || st == XPLicenseStatusGrace) return 1;
     return 0;
 }
-static BOOL XPLicenseOK(void) { return XPLicenseState() > 0; }
-static NSString *XPLicenseText(void) {
-    NSInteger s = XPLicenseState();
-    if (s == 2) return @"Đã kích hoạt bản quyền";
-    if (s == 1) {
-        double left = 7 * 24 * 3600 -
-            ([NSDate date].timeIntervalSince1970 - XPDouble(@"trialStart", 0));
-        return [NSString stringWithFormat:@"Đang dùng thử — còn khoảng %d ngày",
-                MAX(1, (int)ceil(left / 86400.0))];
-    }
-    return XPDouble(@"trialStart", 0) > 0 ? @"Đã hết hạn dùng thử" : @"Chưa có bản quyền";
-}
+static BOOL XPLicenseOK(void) { return XPLicense.currentInfo.allowsUse; }
+static NSString *XPLicenseText(void) { return XPLicense.currentInfo.statusText; }
 
 // ---------- Mô hình dòng cho trang chi tiết dùng chung ----------
 static NSDictionary *XPRow(NSString *type, NSString *title, NSDictionary *extra) {
@@ -587,7 +576,8 @@ static NSDictionary *XPAttachedRow(id control) {
                         @"Thử kết nối tới youtube.com")])];
     }
     if ([p isEqualToString:@"license"]) {
-        NSString *device = [UIDevice currentDevice].identifierForVendor.UUIDString ?: @"";
+        [XPLicense ensureDeviceCodeWithSeed:[UIDevice currentDevice].identifierForVendor.UUIDString];
+        NSString *device = XPLicense.deviceCode;
         return @[
             XPSec(@"Bản quyền", nil, @[
                 XPInfo(XPLicenseText(),
@@ -598,7 +588,7 @@ static NSDictionary *XPAttachedRow(id control) {
                                                      : @"Bắt đầu ngay, không cần key")]),
             XPSec(@"Kích hoạt bằng key", nil, @[
                 XPEdit(@"Key bản quyền", @"licenseKey", @"",
-                       @"XEP-XXXX-XXXX-XXXX", @""),
+                       @"XEP-XXXX-XXXX-... (dán nguyên key)", @""),
                 XPBtn(@"Kích hoạt", @"licenseActivate", @""),
                 XPBtn(@"Quét mã QR", @"licenseScan", @"Quét QR chứa key bằng camera"),
                 XPBtn(@"Chọn ảnh QR", @"licensePickImage", @"Đọc key từ ảnh chụp màn hình")]),
@@ -904,10 +894,10 @@ static NSDictionary *XPAttachedRow(id control) {
     } else if ([action isEqualToString:@"licenseManual"]) {
         UIAlertController *a = [UIAlertController
             alertControllerWithTitle:@"Nhập giấy phép thủ công"
-            message:@"Dán key dạng XEP-XXXX-XXXX-XXXX"
+            message:@"Dán nguyên key người bán gửi (dạng XEP-XXXX-XXXX-...)"
             preferredStyle:UIAlertControllerStyleAlert];
         [a addTextFieldWithConfigurationHandler:^(UITextField *tf) {
-            tf.placeholder = @"XEP-XXXX-XXXX-XXXX";
+            tf.placeholder = @"XEP-XXXX-XXXX-...";
             tf.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
         }];
         __weak typeof(self) weak = self;
@@ -946,7 +936,8 @@ static NSDictionary *XPAttachedRow(id control) {
         [self showBuyQR:@"300000" note:@"XEPRO VINHVIEN" title:@"Bản quyền vĩnh viễn — 300.000đ"];
     } else if ([action isEqualToString:@"licenseContact"] ||
                [action isEqualToString:@"deviceCode"]) {
-        NSString *device = [UIDevice currentDevice].identifierForVendor.UUIDString ?: @"";
+        [XPLicense ensureDeviceCodeWithSeed:[UIDevice currentDevice].identifierForVendor.UUIDString];
+        NSString *device = XPLicense.deviceCode;
         if (device.length) [UIPasteboard generalPasteboard].string = device;
         [self showText:@"Liên hệ mua bản quyền"
                   body:[NSString stringWithFormat:
@@ -1138,23 +1129,25 @@ static NSDictionary *XPAttachedRow(id control) {
 
 // ----- Bản quyền -----
 - (void)applyLicenseText:(NSString *)raw {
-    NSString *text = [[raw uppercaseString]
-        stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    // QR/ảnh có thể chứa thêm chữ: trích đoạn key nếu có.
-    NSRange r = [text rangeOfString:@"XEP-"];
-    if (r.location != NSNotFound) {
-        NSString *tail = [text substringFromIndex:r.location];
-        NSCharacterSet *stop = [NSCharacterSet characterSetWithCharactersInString:
-            @" \n\r\t\"'<>"];
-        NSRange s = [tail rangeOfCharacterFromSet:stop];
-        if (s.location != NSNotFound) tail = [tail substringToIndex:s.location];
-        text = tail;
-    }
-    XPSetPref(@"licenseKey", text ?: @"");
+    [XPLicense ensureDeviceCodeWithSeed:[UIDevice currentDevice].identifierForVendor.UUIDString];
+    XPLicenseInfo *info = [XPLicense activateWithKey:raw ?: @""];
     [self rebuild];
-    [self showText:@"Bản quyền"
-              body:XPLicenseState() == 2 ? @"Đã kích hoạt bản quyền. Cảm ơn bạn!"
-          : @"Key chưa đúng định dạng XEP-XXXX-XXXX-XXXX. Hãy kiểm tra lại hoặc liên hệ người bán."];
+    NSString *body;
+    switch (info.status) {
+        case XPLicenseStatusActive:
+            body = [NSString stringWithFormat:@"%@. Cảm ơn bạn!", info.statusText];
+            break;
+        case XPLicenseStatusGrace:
+            body = @"Key này đã hết hạn nhưng còn trong 3 ngày ân hạn. Hãy liên hệ người bán để gia hạn.";
+            break;
+        case XPLicenseStatusExpired:
+            body = @"Key này đã hết hạn. Hãy liên hệ người bán để gia hạn.";
+            break;
+        default:
+            body = @"Key không hợp lệ (sai chữ ký hoặc key của thiết bị khác). Hãy kiểm tra lại nguyên văn key, hoặc gửi mã thiết bị cho người bán.";
+            break;
+    }
+    [self showText:@"Bản quyền" body:body];
 }
 - (void)imagePickerController:(UIImagePickerController *)picker
     didFinishPickingMediaWithInfo:(NSDictionary<UIImagePickerControllerInfoKey, id> *)info {
@@ -1300,7 +1293,7 @@ static void XPPushPage(UIViewController *from, NSString *page, NSString *title) 
     if (ip.section == 0 && ip.row == 0) {
         c.textLabel.text = @"Bật XePro";
         UISwitch *sw = [[UISwitch alloc] init];
-        sw.on = p.enabled;
+        sw.on = p.rawEnabled;
         [sw addTarget:self action:@selector(masterChanged:)
             forControlEvents:UIControlEventValueChanged];
         c.accessoryView = sw;

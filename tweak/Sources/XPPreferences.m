@@ -1,4 +1,5 @@
 #import "XPPreferences.h"
+#import "XPLicense.h"
 
 NSString *const XPPreferencesDomain = @"com.xepro.carplay";
 NSString *const XPPreferencesChangedNotification = @"com.xepro.carplay/ReloadPrefs";
@@ -51,8 +52,13 @@ NSString *const XPPreferencesChangedNotification = @"com.xepro.carplay/ReloadPre
     return [value respondsToSelector:@selector(doubleValue)] ? [value doubleValue] : defaultValue;
 }
 
-- (BOOL)enabled {
+- (BOOL)rawEnabled {
     return [self boolForKey:@"enabled" defaultValue:YES];
+}
+
+- (BOOL)enabled {
+    // Hết hạn bản quyền + ân hạn thì mọi tính năng tắt (công tắc tổng giữ nguyên).
+    return self.rawEnabled && XPLicense.currentInfo.allowsUse;
 }
 
 - (BOOL)speedBubbleEnabled {
