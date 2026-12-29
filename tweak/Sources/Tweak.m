@@ -11,12 +11,10 @@
 __attribute__((constructor))
 static void XeProInit(void) {
     @autoreleasepool {
+      @try {
         NSString *bundleID = NSBundle.mainBundle.bundleIdentifier;
         BOOL isCarPlay = [bundleID isEqualToString:@"com.apple.CarPlayApp"];
         BOOL isSpringBoard = [bundleID isEqualToString:@"com.apple.springboard"];
-        BOOL isCarPlayDaemon = [NSProcessInfo.processInfo.processName
-            isEqualToString:@"carplayd"];
-        if (isCarPlayDaemon) { [XPAppBridge install]; return; }
         if (!isCarPlay && !isSpringBoard) {
             // Tiến trình app thường: chỉ chỉnh tỉ lệ/giao diện rộng
             // nếu app được chọn đưa lên xe, còn lại thoát ngay.
@@ -30,5 +28,6 @@ static void XeProInit(void) {
                 [XPOverlayController.sharedController start];
             });
         }
+      } @catch (__unused NSException *e) {}
     }
 }

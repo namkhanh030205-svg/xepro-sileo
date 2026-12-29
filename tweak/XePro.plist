@@ -13,10 +13,6 @@
 		<array>
 			<string>UIApplication</string>
 		</array>
-		<key>Executables</key>
-		<array>
-			<string>carplayd</string>
-		</array>
 		<key>Mode</key>
 		<string>Any</string>
 	</dict>
