@@ -1,0 +1,88 @@
+name: Build and publish XePro
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "tweak/**"
+      - ".github/workflows/build-and-publish.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-and-publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          brew install make ldid dpkg
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - name: Install Theos + patched SDK
+        run: |
+          git clone --depth=1 --recurse-submodules https://github.com/theos/theos.git "$HOME/theos"
+          git clone --depth=1 -n --filter=tree:0 https://github.com/theos/sdks.git "$HOME/sdks"
+          cd "$HOME/sdks"
+          git sparse-checkout set --no-cone iPhoneOS16.5.sdk
+          git checkout
+          mkdir -p "$HOME/theos/sdks"
+          mv iPhoneOS16.5.sdk "$HOME/theos/sdks/"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+
+      - name: Build rootless package
+        working-directory: tweak
+        run: |
+          make clean
+          make package THEOS_PACKAGE_SCHEME=rootless FINALPACKAGE=1
+          ls -lh packages/
+          dpkg-deb -I packages/*.deb
+          dpkg-deb -c packages/*.deb
+
+      - name: Upload .deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: XePro-deb
+          path: tweak/packages/*.deb
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download .deb
+        uses: actions/download-artifact@v4
+        with:
+          name: XePro-deb
+          path: artifact
+
+      - name: Update source index
+        run: |
+          mkdir -p debs
+          rm -f debs/*.deb
+          cp artifact/*.deb debs/
+          bash build-repo.sh
+          ls -lh debs/ Packages Packages.gz Packages.bz2 Release
+
+      - name: Commit published package
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add debs Packages Packages.gz Packages.bz2 Release
+          if git diff --cached --quiet; then
+            echo "Không có thay đổi để publish."
+          else
+            git commit -m "Publish XePro package [skip ci]"
+            git push
+          fi
