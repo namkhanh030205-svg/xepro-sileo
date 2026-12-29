@@ -156,13 +156,7 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
 }
 - (void)greetCardTapped { _greetDismissed = YES; [self refreshOverlay]; }
 - (void)toggleSplitPanel {
-    _splitOpen = !_splitOpen;
-    if (_splitOpen) {
-        CFPreferencesSetAppValue(CFSTR("splitEnabled"), (__bridge CFPropertyListRef)@YES,
-                                 (__bridge CFStringRef)XPPreferencesDomain);
-        CFPreferencesAppSynchronize((__bridge CFStringRef)XPPreferencesDomain);
-        [XPPreferences.sharedPreferences reload];
-    }
+    _splitOpen = !_splitOpen; // chỉ phiên hiện tại, không ghi prefs (tránh bảng dính vĩnh viễn)
     [self refreshOverlay];
 }
 - (void)splitButtonHeld:(UILongPressGestureRecognizer *)g {
@@ -323,7 +317,13 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
         _splitPanel = [[UIView alloc] init];
         _splitPanel.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.82];
         _splitPanel.layer.cornerRadius = 18;
-        _splitPanel.userInteractionEnabled = NO;
+        _splitPanel.userInteractionEnabled = YES;
+        UIButton *closeBtn=[UIButton buttonWithType:UIButtonTypeSystem];
+        [closeBtn setTitle:@"✕ Đóng" forState:UIControlStateNormal];
+        [closeBtn setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        closeBtn.frame=CGRectMake(8,8,90,36);
+        [closeBtn addTarget:self action:@selector(toggleSplitPanel) forControlEvents:UIControlEventTouchUpInside];
+        [_splitPanel addSubview:closeBtn];
         _splitLabel = [[UILabel alloc] init];
         _splitLabel.textColor = UIColor.whiteColor;
         _splitLabel.numberOfLines = 0;
@@ -456,7 +456,7 @@ static void XPPreferencesChangedCallback(CFNotificationCenterRef center, void *o
             : @"Chưa nhập đủ mã ngân hàng / số tài khoản trong Cài đặt → XePro";
     }
     // Chia đôi: bảng phụ bên phải (đồng hồ + tốc độ), app chính giữ bên trái.
-    BOOL splitOn = prefs.enabled && (prefs.splitEnabled || _splitOpen);
+    BOOL splitOn = prefs.enabled && _splitOpen; // mặc định tắt, chỉ mở bằng nút nổi/chạm đôi bong bóng
     _splitPanel.hidden = !splitOn;
     _splitDivider.hidden = !splitOn;
     _splitLeftLabel.hidden = !splitOn;

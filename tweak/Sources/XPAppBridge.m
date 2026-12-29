@@ -167,8 +167,54 @@ static NSString *XPFindBundleID(id a, id b, id c) {
     }
     return nil;
 }
+
+static id XPRealDeclaration;
+static NSString *XPDescribeDecl(id d) {
+    if (!d) return @"nil";
+    NSMutableArray *parts=[NSMutableArray array];
+    @try {
+        unsigned n=0; Ivar *ivs=class_copyIvarList(object_getClass(d),&n);
+        for(unsigned i=0;i<n;i++){const char *nm=ivar_getName(ivs[i]); id v=nil;
+          @try{v=object_getIvar(d,ivs[i]);}@catch(__unused NSException *e){}
+          [parts addObject:[NSString stringWithFormat:@"%s=%@",nm,v?:@"nil"]];}
+        free(ivs);
+        unsigned pn=0; objc_property_t *ps=class_copyPropertyList(object_getClass(d),&pn);
+        for(unsigned i=0;i<pn;i++){const char *nm=property_getName(ps[i]);
+          [parts addObject:[NSString stringWithFormat:@"prop:%s",nm]];}
+        free(ps);
+    } @catch(__unused NSException *e) {}
+    return [parts componentsJoinedByString:@"; "];
+}
+static id XPCloneDeclaration(id real, NSString *bid) {
+    if (!real) return nil;
+    @try {
+        id copy=nil;
+        if ([real respondsToSelector:@selector(copyWithZone:)])
+            @try{copy=[real copy];}@catch(__unused NSException *e){}
+        if (!copy) {
+            copy=[[object_getClass(real) alloc] init];
+            unsigned n=0; Ivar *ivs=class_copyIvarList(object_getClass(real),&n);
+            for(unsigned i=0;i<n;i++){@try{id v=object_getIvar(real,ivs[i]);
+                if(v) object_setIvar(copy,ivs[i],v);} @catch(__unused NSException *e){}}
+            free(ivs);
+        }
+        // retarget any ivar/prop holding old bundle id
+        unsigned n=0; Ivar *ivs=class_copyIvarList(object_getClass(copy),&n);
+        for(unsigned i=0;i<n;i++){@try{id v=object_getIvar(copy,ivs[i]);
+            if([v isKindOfClass:[NSString class]] && [v containsString:@"."] &&
+               ![v containsString:@"carplay"] && ![v containsString:@"CarPlay"])
+                object_setIvar(copy,ivs[i],bid);} @catch(__unused NSException *e){}}
+        free(ivs);
+        for(NSString *k in @[@"bundleIdentifier",@"applicationIdentifier",@"identifier"])
+            @try{[copy setValue:bid forKey:k];}@catch(__unused NSException *e){}
+        XPDiagLog(@"declaration: clone declaration thật -> %@ | %@",bid,XPDescribeDecl(copy));
+        return copy;
+    } @catch(__unused NSException *e){return nil;}
+}
 static id XPConstructDeclaration(Class cls, NSString *bid) {
     @try {
+        id cloned = XPCloneDeclaration(XPRealDeclaration, bid);
+        if (cloned) return cloned;
         id decl = [[cls alloc] init];
         if (!decl) return nil;
         NSDictionary *ent = XPInjectEntDict(nil);
@@ -210,8 +256,12 @@ static id XPDecl3Hook(id self, SEL cmd, id a, id b, id c) {
         }
     }
     id result = orig ? ((XPObj3)orig)(self, cmd, args[0], args[1], args[2]) : nil;
-    XPDiagLog(@"declaration %@ +%@ (%@) -> %@", NSStringFromClass(self),
-              NSStringFromSelector(cmd), bid, result ? @"có" : @"nil");
+    if (result && !XPRealDeclaration) { XPRealDeclaration=result;
+        XPDiagLog(@"declaration thật mẫu (%@): %@", bid, XPDescribeDecl(result)); }
+    XPDiagLog(@"declaration %@ +%@ (%@) args=[%@,%@,%@] -> %@", NSStringFromClass(self),
+              NSStringFromSelector(cmd), bid,
+              NSStringFromClass(object_getClass(a)), NSStringFromClass(object_getClass(b)),
+              NSStringFromClass(object_getClass(c)), result ? @"có" : @"nil");
     if (!result) result = XPConstructDeclaration(self, bid);
     return result;
 }
@@ -237,6 +287,19 @@ static id XPCarPlayDeclarationHook(id self, SEL cmd) {
             if (!result && declCls) result = XPConstructDeclaration(declCls, bid);
         }
     } @catch (__unused NSException *e) {}
+    return result;
+}
+
+static id XPDecl1Hook(id self, SEL cmd, id a) {
+    IMP orig = XPOriginalIMP(self, cmd, @"decl1");
+    NSString *bid = [a isKindOfClass:[NSString class]] ? a : XPBundleIDForObject(a);
+    id result = orig ? ((XPObj1)orig)(self, cmd, a) : nil;
+    if (result && !XPRealDeclaration) { XPRealDeclaration=result;
+        XPDiagLog(@"declaration thật mẫu (%@): %@", bid, XPDescribeDecl(result)); }
+    XPDiagLogOnce([NSString stringWithFormat:@"decl1-%@",bid],
+        @"declarationForAppProxy (%@) -> %@", bid, result?@"có":@"nil");
+    if (!result && bid && XPIsBridgedID(bid))
+        result = XPConstructDeclaration(self, bid);
     return result;
 }
 // CARAppHistory applicationVisibleInCarPlay:withIconProvider:
@@ -293,7 +356,7 @@ static void XPAppBridgePrefsChanged(CFNotificationCenterRef c, void *o,
             if (![bid isEqualToString:@"com.apple.springboard"] &&
                 ![bid isEqualToString:@"com.apple.CarPlayApp"]) return;
             XPPreferences *p = XPPreferences.sharedPreferences;
-            XPDiagLog(@"=== App Bridge an toàn 0.6.1 trong %@, enabled=%d bridge=%d apps=%@ ===",
+            XPDiagLog(@"=== App Bridge an toàn 0.6.2 trong %@, enabled=%d bridge=%d apps=%@ ===",
                       bid, p.enabled, p.appBridgeEnabled,
                       [p.bridgedBundleIDs.allObjects componentsJoinedByString:@","]);
             NSUInteger hooked = 0;
@@ -340,7 +403,9 @@ static void XPAppBridgePrefsChanged(CFNotificationCenterRef c, void *o,
                     unsigned nargs = method_getNumberOfArguments(methods[j]) - 2;
                     XPDiagLog(@"  CRCarPlayAppDeclaration +%s args=%u",
                               sel_getName(sel), nargs);
-                    if (nargs == 3 && XPHookClassMethod(declCls, sel,
+                    if (nargs == 1 && XPHookClassMethod(declCls, sel,
+                            (IMP)XPDecl1Hook, @"decl1")) hooked++;
+                    else if (nargs == 3 && XPHookClassMethod(declCls, sel,
                             (IMP)XPDecl3Hook, @"decl3")) hooked++;
                     else if (nargs == 2 && XPHookClassMethod(declCls, sel,
                             (IMP)XPDecl2Hook, @"decl2")) hooked++;
@@ -358,6 +423,46 @@ static void XPAppBridgePrefsChanged(CFNotificationCenterRef c, void *o,
                     if (XPHookMethod(histCls, sel,
                             (IMP)XPVisibleInCarPlayHook, @"viscp")) hooked++;
                 }
+            }
+
+            // Prefs tùy chỉnh CarPlay: gỡ app đã chọn khỏi danh sách ẩn
+            for (NSString *dom in @[@"com.apple.CarPlayApp",@"com.apple.carplay",
+                                    @"com.apple.CarPlay",@"com.apple.carkit"]) {
+                @try {
+                    CFArrayRef keys = CFPreferencesCopyKeyList((__bridge CFStringRef)dom,
+                        kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+                    if (!keys) continue;
+                    for (NSString *k in (__bridge NSArray *)keys) {
+                        NSString *lk=k.lowercaseString;
+                        if (![lk containsString:@"hidden"] && ![lk containsString:@"custom"] &&
+                            ![lk containsString:@"order"] && ![lk containsString:@"icon"]) continue;
+                        id v=(__bridge_transfer id)CFPreferencesCopyAppValue(
+                            (__bridge CFStringRef)k,(__bridge CFStringRef)dom);
+                        XPDiagLog(@"carplay prefs %@ %@ = %@",dom,k,v);
+                        if ([v isKindOfClass:[NSArray class]] && [lk containsString:@"hidden"]) {
+                            NSMutableArray *m=[v mutableCopy]; BOOL changed=NO;
+                            for (id item in [m copy]) if ([item isKindOfClass:[NSString class]] &&
+                                XPIsBridgedID(item)) { [m removeObject:item]; changed=YES; }
+                            if (changed) { CFPreferencesSetAppValue((__bridge CFStringRef)k,
+                                (__bridge CFPropertyListRef)m,(__bridge CFStringRef)dom);
+                                CFPreferencesAppSynchronize((__bridge CFStringRef)dom);
+                                XPDiagLog(@"đã gỡ app chọn khỏi %@ %@",dom,k); }
+                        }
+                    }
+                    CFRelease(keys);
+                } @catch (__unused NSException *e) {}
+            }
+            // Liệt kê method CARApplicationInfo để tìm nguồn lưới
+            Class cai = NSClassFromString(@"CARApplicationInfo");
+            if (cai) {
+                unsigned mc=0; Method *ms=class_copyMethodList(object_getClass(cai),&mc);
+                for(unsigned j=0;j<mc;j++) XPDiagLog(@"  CARApplicationInfo +%s",sel_getName(method_getName(ms[j])));
+                free(ms);
+                SEL rk=NSSelectorFromString(@"requiredEntitlementKeys");
+                Class dc=NSClassFromString(@"CRCarPlayAppDeclaration");
+                if (dc && [dc respondsToSelector:rk])
+                    XPDiagLog(@"requiredEntitlementKeys = %@",
+                        ((id(*)(id,SEL))objc_msgSend)(dc,rk));
             }
             XPDiagLog(@"đã cài %lu hook đích danh (không quét runtime/SecTask/carplayd)",
                       (unsigned long)hooked);
